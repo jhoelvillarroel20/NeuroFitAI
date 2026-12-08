@@ -1,0 +1,363 @@
+
+% ============================================================
+\section{RELACIÓN CON LOS CONTENIDOS DE LA ASIGNATURA.}
+\label{sec:asignatura}
+% ============================================================
+
+NeuroFit~AI no se limita a instrucciones de punto flotante: cada tema desarrollado en la
+asignatura \textit{Programación Ensamblador} cumple una función concreta dentro del motor
+\texttt{neurofit.asm}. La Tabla~\ref{tab:temas} relaciona cada tema con las instrucciones que lo
+aplican y con el lugar del código donde se encuentra.
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.45}
+\caption{Temas de la asignatura aplicados en el motor NeuroFit AI}
+\label{tab:temas}
+\small
+\begin{tabular}{|>{\raggedright\arraybackslash}p{0.19\textwidth}|>{\raggedright\arraybackslash}p{0.27\textwidth}|>{\raggedright\arraybackslash}p{0.44\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Tema} & \textbf{Instrucciones / directivas} & \textbf{Uso dentro del motor} \\
+\hline
+Sistemas numéricos & hexadecimal, IEEE~754, \texttt{dq} &
+Las constantes 0.5 y 100.0 se almacenan como \texttt{3FE0000000000000} y \texttt{4059000000000000}; el desensamblado y las direcciones se leen en base 16. \\ \hline
+Complemento a 2 & \texttt{jb}, \texttt{sub rsp}, desplazamientos &
+El salto \texttt{jb .estandarizar} se codifica como \texttt{72 E3}: \texttt{E3} es $-29$ en complemento a 2 (el salto retrocede 29 bytes). \\ \hline
+Punto flotante & \texttt{movsd}, \texttt{addsd}, \texttt{subsd}, \texttt{mulsd}, \texttt{divsd}, \texttt{maxsd}; x87: \texttt{fld}, \texttt{fmulp}, \texttt{frndint}, \texttt{f2xm1}, \texttt{fscale}, \texttt{fstp} &
+Estandarización, producto punto, máximo, suma y división del softmax (SSE2, 64 bits) y exponencial con la pila de la FPU (x87). \\ \hline
+Procesador x86-64 & \texttt{rax}--\texttt{r11}, \texttt{rsp}, \texttt{xmm0}--\texttt{xmm3}, \texttt{st0}--\texttt{st1} &
+Contadores, punteros a los argumentos, puntero de pila, acumuladores de punto flotante y la pila x87. \\ \hline
+Tipos de datos & \texttt{dq}, \texttt{qword}, \texttt{double} &
+QWORD de 8 bytes para cada \texttt{double}; por eso los índices se escalan con \texttt{*8}. Las constantes se declaran con \texttt{dq}. \\ \hline
+MOV y XOR & \texttt{movsd}, \texttt{lea}, \texttt{xor eax,eax}, \texttt{xorpd} &
+Copia entre memoria y registros; \texttt{xor} consigo mismo pone en cero los contadores y la suma acumulada. \\ \hline
+Variables de reserva & \texttt{sub rsp,128} (pila) &
+El motor \textit{no} usa \texttt{.bss}: sus variables locales ($z$, puntajes y temporal) viven en un marco de pila de 128 bytes, lo que lo hace \textbf{reentrante} (varias llamadas simultáneas no se pisan). \\ \hline
+JMP y CMP & \texttt{cmp}, \texttt{jb}, \texttt{inc} &
+Cuatro bucles: estandarizar (10 vueltas), puntajes (3 $\times$ 10), exponencial (3) y normalización (3). \\ \hline
+Pila y llamadas & \texttt{push}, \texttt{pop}, \texttt{ret}, ABI System~V &
+Preservación de \texttt{rbx}, reserva y liberación del marco y retorno al invocador (Python). \\ \hline
+\end{tabular}
+\end{table}
+
+El Código~\ref{lst:constantes} muestra la declaración de las constantes con \texttt{dq}, y el
+Código~\ref{lst:xor_neuro} la puesta a cero con \texttt{XOR}, equivalentes a los ejemplos clásicos
+de datos inicializados y de limpieza de registros.
+
+\begin{bloque}
+\begin{lstlisting}[caption={Constantes de 64 bits en la sección \texttt{.rodata} (neurofit.asm)}, label=lst:constantes]
+section .rodata
+    medio   dq 0.5       ; 3FE0000000000000 en IEEE 754 doble
+    cien    dq 100.0     ; 4059000000000000 en IEEE 754 doble
+\end{lstlisting}
+\end{bloque}
+
+\begin{bloque}
+\begin{lstlisting}[caption={Puesta a cero con XOR (neurofit.asm)}, label=lst:xor_neuro]
+    xor  eax, eax        ; contador i = 0 (escribir EAX borra RAX completo)
+    xor  ebx, ebx        ; contador de clase k = 0
+    xorpd xmm3, xmm3     ; suma del softmax = 0.0
+\end{lstlisting}
+\end{bloque}
+
+Una observación de diseño: escribir en un registro de 32 bits (\texttt{eax}) pone en cero la
+mitad alta del registro de 64 bits, por lo que \texttt{xor eax,eax} es más corto que
+\texttt{xor rax,rax} y equivale a él.
+
+\clearpage
+% ============================================================
+\section{DISEÑO E IMPLEMENTACIÓN DEL MOTOR EN ENSAMBLADOR.}
+\label{sec:motor}
+% ============================================================
+
+\subsection{Contrato del Motor: Interfaz y Disposición de la Memoria.}
+
+El motor exporta una única función con la convención System~V AMD64 (Matz et al., 2013):
+
+\begin{bloque}
+\begin{lstlisting}[language={}, style=bashstyle, caption={Prototipo en C del motor (equivalente a lo que \texttt{ctypes} declara)}, label=lst:prototipo]
+void nf_clasificar(const double *x,      /* rdi : 10 metricas medidas            */
+                   const double *mu,     /* rsi : 10 medias del entrenamiento     */
+                   const double *sigma,  /* rdx : 10 desviaciones                 */
+                   const double *W,      /* rcx : 3x10 pesos, por filas           */
+                   const double *b,      /* r8  : 3 sesgos                        */
+                   double *salida);      /* r9  : p0, p1, p2 e indice (4 doubles) */
+\end{lstlisting}
+\end{bloque}
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{0.8pt}
+\renewcommand{\arraystretch}{1.3}
+\caption{Argumentos del motor y su ubicación según la convención System V AMD64}
+\label{tab:argumentos}
+{\small
+\begin{tabular}{|c|l|c|c|p{0.38\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Registro} & \textbf{Parámetro} & \textbf{Tipo} & \textbf{Bytes} & \textbf{Contenido} \\
+\hline
+\texttt{rdi} & \texttt{x} & \texttt{double[10]} & 80 & Métricas medidas por la web, en el orden de la Tabla~\ref{tab:caracteristicas_anexo}. \\ \hline
+\texttt{rsi} & \texttt{mu} & \texttt{double[10]} & 80 & Media de cada característica en el entrenamiento. \\ \hline
+\texttt{rdx} & \texttt{sigma} & \texttt{double[10]} & 80 & Desviación estándar de cada característica. \\ \hline
+\texttt{rcx} & \texttt{W} & \texttt{double[30]} & 240 & Matriz $3\times10$ por filas: $W_{ki}$ está en el índice $10k+i$. \\ \hline
+\texttt{r8} & \texttt{b} & \texttt{double[3]} & 24 & Sesgo de cada clase. \\ \hline
+\texttt{r9} & \texttt{salida} & \texttt{double[4]} & 32 & Resultado: $p_0$, $p_1$, $p_2$ y el índice 0--100. \\ \hline
+\end{tabular}}
+\end{table}
+
+Como la matriz $W$ se almacena por filas, el elemento $W_{ki}$ se encuentra en la dirección
+$\texttt{rcx}+8\,(10k+i)$. El motor calcula $10k$ con \texttt{lea r10,[rbx+rbx*4]} ($5k$) seguido de
+\texttt{add r10,r10} (duplicar), evitando una multiplicación.
+
+\subsection{Algoritmo y Diagrama de Flujo.}
+
+El algoritmo ejecuta seis etapas: estandarizar las diez métricas, calcular tres puntajes,
+hallar el máximo, calcular las exponenciales y su suma, normalizar y obtener el índice. Realiza
+en total 10 restas y 10 divisiones (estandarización), 30 multiplicaciones y 30 sumas (puntajes),
+3 exponenciales, 3 divisiones y 2 operaciones para el índice, es decir, un costo fijo
+independiente de los datos.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=0.55cm, every node/.style={font=\small}]
+  \node[nodo=blue, text width=7.2cm] (a) {\textbf{Entrada:} \texttt{rdi, rsi, rdx, rcx, r8, r9}};
+  \node[nodo=gray, text width=7.2cm, below=of a] (b) {\texttt{push rbx; sub rsp,128} (marco de pila)};
+  \node[nodo=orange, text width=7.2cm, below=of b] (c) {\textbf{1.} Para $i=0..9$: $z_i=(x_i-\mu_i)/\sigma_i$};
+  \node[nodo=orange, text width=7.2cm, below=of c] (d) {\textbf{2.} Para $k=0..2$: $l_k=b_k+\sum_i W_{ki}z_i$};
+  \node[nodo=orange, text width=7.2cm, below=of d] (e) {\textbf{3.} $m=\max(l_0,l_1,l_2)$ con \texttt{maxsd}};
+  \node[nodo=red, text width=7.2cm, below=of e] (f) {\textbf{4.} Para $k=0..2$: $e_k=e^{\,l_k-m}$ (x87); $S=\sum e_k$};
+  \node[nodo=orange, text width=7.2cm, below=of f] (g) {\textbf{5.} Para $k=0..2$: $p_k=e_k/S$};
+  \node[nodo=orange, text width=7.2cm, below=of g] (h) {\textbf{6.} $\text{índice}=100\,(0.5\,p_1+p_2)$};
+  \node[nodo=gray, text width=7.2cm, below=of h] (i) {\texttt{add rsp,128; pop rbx; ret}};
+  \node[nodo=green, text width=7.2cm, below=of i] (j) {\textbf{Salida:} \texttt{salida[0..3]} (memoria de Python)};
+  \foreach \s/\t in {a/b,b/c,c/d,d/e,e/f,f/g,g/h,h/i,i/j} \draw[flecha] (\s) -- (\t);
+\end{tikzpicture}
+\caption{Diagrama de flujo de \texttt{nf\_clasificar}. Las etapas 1, 2, 4 y 5 son bucles con \texttt{cmp} y \texttt{jb}.}
+\label{fig:flujo_motor}
+\end{figure}
+
+\subsection{Asignación de Registros.}
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{0.8pt}
+\renewcommand{\arraystretch}{1.3}
+\caption{Uso de los registros dentro de \texttt{nf\_clasificar}}
+\label{tab:registros}
+{\small
+\begin{tabular}{|c|p{0.38\textwidth}|p{0.36\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Registro} & \textbf{Función} & \textbf{Preservación} \\
+\hline
+\texttt{rax} & Índice $i$ de los bucles de 10 vueltas & Libre (volátil) \\ \hline
+\texttt{rbx} & Índice de clase $k$ (0 a 2) & \textbf{Preservado}: se guarda con \texttt{push} y se restaura con \texttt{pop} \\ \hline
+\texttt{r10} & Desplazamiento de fila $10k$ & Libre (volátil) \\ \hline
+\texttt{r11} & Índice lineal $10k+i$ de $W$ & Libre (volátil) \\ \hline
+\texttt{rdi, rsi, rdx, rcx, r8, r9} & Punteros a los argumentos & No se modifican \\ \hline
+\texttt{rsp} & Puntero de pila y base del marco local & Restaurado antes de \texttt{ret} \\ \hline
+\texttt{xmm0} & Valor de trabajo (resta, división, puntaje) & Volátil \\ \hline
+\texttt{xmm1} & Producto parcial $W_{ki}z_i$ & Volátil \\ \hline
+\texttt{xmm2} & Máximo $m$ de los puntajes & Volátil \\ \hline
+\texttt{xmm3} & Suma $S=\sum e_k$ del softmax & Volátil \\ \hline
+\texttt{st0, st1} & Pila x87 durante \texttt{EXP\_X87} & Vacía al salir de la función \\ \hline
+\end{tabular}}
+\end{table}
+
+Solo \texttt{rbx} pertenece al conjunto de registros que la función debe preservar; por eso es
+el único que se apila al entrar. Las instrucciones de \texttt{r10} y \texttt{r11} aprovechan los
+registros volátiles para no tener que guardarlos.
+
+\subsection{Marco de Pila.}
+
+Al entrar, \texttt{call} deja la dirección de retorno en la cima de la pila, por lo que
+$\texttt{rsp}\equiv8\pmod{16}$. El motor hace \texttt{push rbx} (8 bytes) y reserva 128 bytes con
+\texttt{sub rsp,128}; el marco resultante conserva $\texttt{rsp}\equiv0\pmod{16}$, que es la
+alineación exigida por la ABI si se llamara a otra función (aquí no ocurre, pero se respeta por
+disciplina). Los 128 bytes se distribuyen como indica la Tabla~\ref{tab:marco} y la
+Figura~\ref{fig:marco}.
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{0.8pt}
+\renewcommand{\arraystretch}{1.3}
+\caption{Distribución del marco local de 128 bytes}
+\label{tab:marco}
+{\small
+\begin{tabular}{|c|c|p{0.5\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Desplazamiento} & \textbf{Bytes} & \textbf{Contenido} \\
+\hline
+\texttt{[rsp+0]} a \texttt{[rsp+79]} & 80 & Vector estandarizado $z_0\ldots z_9$ (10 \texttt{double}) \\ \hline
+\texttt{[rsp+80]} a \texttt{[rsp+103]} & 24 & Puntajes $l_0,l_1,l_2$; después se sobrescriben con $e^{l_k-m}$ \\ \hline
+\texttt{[rsp+104]} a \texttt{[rsp+111]} & 8 & Sin uso (relleno) \\ \hline
+\texttt{[rsp+112]} a \texttt{[rsp+119]} & 8 & Temporal para pasar un \texttt{double} entre SSE y x87 \\ \hline
+\texttt{[rsp+120]} a \texttt{[rsp+127]} & 8 & Sin uso (relleno de alineación) \\ \hline
+\end{tabular}}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=0.58cm, font=\small]
+  \def\w{6.4}
+  % direcciones mayores arriba; rsp apunta a la base del marco
+  \draw[fill=yellow!20] (0,17) rectangle (\w,18); \node at (\w/2,17.5) {dirección de retorno (call)};
+  \draw[fill=green!15]  (0,16) rectangle (\w,17); \node at (\w/2,16.5) {rbx guardado (push)};
+  \draw[fill=gray!15]   (0,15) rectangle (\w,16); \node at (\w/2,15.5) {[rsp+120]  relleno};
+  \draw[fill=red!15]    (0,14) rectangle (\w,15); \node at (\w/2,14.5) {[rsp+112]  temporal ($x$ y $e^x$)};
+  \draw[fill=gray!15]   (0,13) rectangle (\w,14); \node at (\w/2,13.5) {[rsp+104]  relleno};
+  \foreach \y/\k/\o in {12/2/96, 11/1/88, 10/0/80}
+    {\draw[fill=orange!20] (0,\y) rectangle (\w,\y+1); \node at (\w/2,\y+0.5) {[rsp+\o]  $l_\k$};}
+  \foreach \y/\i/\o in {9/9/72, 8/8/64, 7/7/56, 6/6/48, 5/5/40, 4/4/32, 3/3/24, 2/2/16, 1/1/8, 0/0/0}
+    {\draw[fill=blue!10] (0,\y) rectangle (\w,\y+1); \node at (\w/2,\y+0.5) {[rsp+\o]  $z_\i$};}
+  \draw[->, thick] (-0.8,0) -- (-0.8,18) node[midway, rotate=90, above] {direcciones crecientes};
+  \draw[<-, thick] (\w+0.2,0.5) -- (\w+1.3,0.5) node[right] {\texttt{rsp}};
+\end{tikzpicture}
+\caption{Marco de pila de \texttt{nf\_clasificar} (la pila crece hacia las direcciones menores).}
+\label{fig:marco}
+\end{figure}
+
+\subsection{Etapa 1: Estandarización con SSE2.}
+
+\lstinputlisting[firstline=49, lastline=58, firstnumber=49, caption={Estandarización $z_i=(x_i-\mu_i)/\sigma_i$ (neurofit.asm)}, label=lst:estandarizar]{codigo/neurofit.asm}
+
+Cada vuelta carga $x_i$ en \texttt{xmm0} con \texttt{movsd xmm0,[rdi+rax*8]}, resta $\mu_i$ y divide por
+$\sigma_i$ usando operandos de memoria directos (\texttt{subsd xmm0,[rsi+rax*8]}), y guarda el
+resultado en el marco con \texttt{movsd [rsp+rax*8],xmm0}. El factor \texttt{*8} es la escala del
+direccionamiento: cada \texttt{double} ocupa 8 bytes. El bucle termina cuando \texttt{cmp rax,10}
+deja de cumplirse \texttt{jb} (salto si menor, sin signo).
+
+\subsection{Etapa 2: Producto Punto y Puntajes.}
+
+\lstinputlisting[firstline=60, lastline=78, firstnumber=60, caption={Puntajes $l_k=b_k+\sum_i W_{ki}z_i$ con dos bucles anidados (neurofit.asm)}, label=lst:puntajes]{codigo/neurofit.asm}
+
+El bucle externo recorre las tres clases con \texttt{rbx}; para cada una inicia el acumulador
+\texttt{xmm0} con el sesgo $b_k$ (\texttt{movsd xmm0,[r8+rbx*8]}), y el bucle interno suma los diez
+productos $W_{ki}z_i$. El índice lineal $10k+i$ se forma con \texttt{lea r11,[r10+rax]} y se usa
+como índice escalado en \texttt{[rcx+r11*8]}. El orden de las sumas es el mismo que el del
+cálculo de referencia en NumPy, lo que explica que el error entre ambos sea tan pequeño
+(Sección~\ref{sec:equivalencia}).
+
+\subsection{Etapa 3: Máximo para un Softmax Estable.}
+
+\lstinputlisting[firstline=80, lastline=83, firstnumber=80, caption={Máximo de los tres puntajes con \texttt{maxsd} (neurofit.asm)}, label=lst:maximo]{codigo/neurofit.asm}
+
+\texttt{maxsd} deja en el operando destino el mayor de los dos valores sin necesidad de saltos
+condicionales, de modo que esta etapa se ejecuta en tres instrucciones sin ramificaciones. Restar
+este máximo garantiza que el mayor exponente sea 0 y por tanto $e^0=1$; así ninguna exponencial
+supera 1 y no hay desbordamiento aunque un puntaje valga cientos.
+
+\subsection{Etapa 4: La Exponencial con la FPU x87.}
+
+\lstinputlisting[firstline=30, lastline=43, firstnumber=30, caption={Macro \texttt{EXP\_X87}: $e^x$ con la pila de la FPU (neurofit.asm)}, label=lst:exp_x87]{codigo/neurofit.asm}
+
+El Código~\ref{lst:exp_x87} implementa la Ecuación~\ref{eq:exp_x87}. La Tabla~\ref{tab:pila_x87} muestra
+el contenido de la pila x87 tras cada instrucción, con \texttt{st0} a la izquierda. La
+instrucción \texttt{fsub st1,st0} calcula $\texttt{st1}\leftarrow\texttt{st1}-\texttt{st0}$, es decir, la
+parte fraccionaria $f=y-n$; \texttt{fxch} intercambia los dos valores para dejar $f$ en la cima, que
+es donde \texttt{f2xm1} lo necesita.
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{0.8pt}
+\renewcommand{\arraystretch}{1.25}
+\caption{Estado simbólico de la pila x87 durante \texttt{EXP\_X87} (\texttt{st0} a la izquierda)}
+\label{tab:pila_x87}
+{\small
+\begin{tabular}{|l|l|l|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Instrucción} & \textbf{Pila tras la instrucción} & \textbf{Significado} \\
+\hline
+\texttt{fld qword [rsp+112]} & $[x]$ & Carga $x=l_k-m$ \\ \hline
+\texttt{fldl2e} & $[\log_2e,\;x]$ & Constante $1.4427\ldots$ \\ \hline
+\texttt{fmulp st1,st0} & $[y]$ & $y=x\log_2e$ (saca la cima) \\ \hline
+\texttt{fld st0} & $[y,\;y]$ & Duplica $y$ \\ \hline
+\texttt{frndint} & $[n,\;y]$ & $n=\mathrm{round}(y)$ \\ \hline
+\texttt{fsub st1,st0} & $[n,\;f]$ & $f=y-n$, con $|f|\le0.5$ \\ \hline
+\texttt{fxch st1} & $[f,\;n]$ & Pone $f$ en la cima \\ \hline
+\texttt{f2xm1} & $[2^f-1,\;n]$ & Aproxima $2^f-1$ \\ \hline
+\texttt{fld1} & $[1,\;2^f-1,\;n]$ & Carga 1 \\ \hline
+\texttt{faddp st1,st0} & $[2^f,\;n]$ & $2^f$ \\ \hline
+\texttt{fscale} & $[2^f2^n,\;n]$ & Suma $n$ al exponente: $e^x$ \\ \hline
+\texttt{fstp st1} & $[e^x]$ & Descarta $n$ y deja el resultado \\ \hline
+\end{tabular}}
+\end{table}
+
+El bucle que la invoca (Código~\ref{lst:exponencial}) debe pasar el valor entre los dos mundos del
+procesador: SSE y x87 no comparten registros, por lo que el dato viaja por memoria (el temporal
+en \texttt{[rsp+112]}) con \texttt{movsd} para escribirlo y \texttt{fld qword} para leerlo, y de
+vuelta con \texttt{fstp qword} y \texttt{movsd}.
+
+\lstinputlisting[firstline=85, lastline=100, firstnumber=85, caption={Bucle de exponenciales y suma $S$ (neurofit.asm)}, label=lst:exponencial]{codigo/neurofit.asm}
+
+\subsection{Etapas 5 y 6: Normalización, Índice y Epílogo.}
+
+\lstinputlisting[firstline=102, lastline=121, firstnumber=102, caption={Probabilidades, índice y salida de la función (neurofit.asm)}, label=lst:final]{codigo/neurofit.asm}
+
+Las probabilidades se escriben directamente en la memoria que entregó el invocador
+(\texttt{[r9+rbx*8]}). El índice reutiliza $p_1$ y $p_2$ ya almacenados: se multiplica $p_1$ por la
+constante 0.5 (operando de memoria \texttt{[medio]}), se suma $p_2$ y se escala por 100. El epílogo
+\texttt{add rsp,128}, \texttt{pop rbx} y \texttt{ret} restituye exactamente el estado de la pila y de
+\texttt{rbx} que tenía el invocador.
+
+\subsection{Prueba de Escritorio Completa del Motor.}
+\label{sec:exp_desk}
+
+Para comprobar a mano el comportamiento del procesador se ejecutó el motor con un evaluado de
+fatiga alta: $x=(12,\;330,\;0.20,\;1.7,\;0.026,\;430,\;130,\;0.28,\;0.14,\;55)$. Los parámetros
+$\mu$, $\sigma$, $W$ y $b$ son los reales del modelo entrenado (Tabla~\ref{tab:pesos}). Todas las
+tablas siguientes se generan con el programa \texttt{generar\_tablas.py} a partir de esos datos y su
+resultado final coincide con el que devuelve la rutina ensamblada.
+
+\input{tablas/pesos}
+
+\input{tablas/escritorio_z}
+
+\input{tablas/escritorio_l}
+
+Los puntajes obtenidos son $l_0=-6.873607$, $l_1=1.658701$ y $l_2=5.214906$, de modo que el
+máximo es $m=l_2$ (quedó en \texttt{xmm2}). Las diferencias $x_k=l_k-m$ son $-12.088513$,
+$-3.556205$ y $0$. La Tabla~\ref{tab:escritorio_exp} sigue la exponencial de cada una con los
+pasos de la Tabla~\ref{tab:pila_x87}.
+
+\input{tablas/escritorio_exp}
+
+Por ejemplo, para $k=1$: $y=-3.556205\times1.442695=-5.130519$; \texttt{frndint} da $n=-5$;
+$f=y-n=-0.130519$; \texttt{f2xm1} devuelve $2^{-0.130519}-1=-0.08649744$; al sumar 1 se obtiene
+$0.91350256$ y \texttt{fscale} lo multiplica por $2^{-5}=1/32$, resultando $0.0285470$, que
+coincide con $e^{-3.556205}$. Para $k=2$, $x=0$ conduce a $y=0$, $n=0$, $f=0$ y $e^0=1$ exactamente.
+
+\input{tablas/escritorio_p}
+
+El resultado final (probabilidad de \textit{Fatiga severa} $\approx97.2$\,\% e índice $98.61$) coincide
+con el de la rutina ensamblada (\texttt{98.6117289076601}) y con el de NumPy
+(\texttt{98.6117289076601}).
+
+\subsection{Enlace como Biblioteca Compartida y Puente con Python.}
+
+La compilación se automatiza con un \texttt{Makefile} de dos reglas (Código~\ref{lst:makefile}). NASM
+genera el objeto ELF de 64 bits con información de depuración (\texttt{-f elf64 -g}) y \texttt{ld
+-shared} produce la biblioteca \texttt{libneurofit.so}, que exporta el símbolo
+\texttt{nf\_clasificar} (declarado con \texttt{global nf\_clasificar:function}).
+
+\lstinputlisting[language={}, style=bashstyle, caption={Makefile del motor}, label=lst:makefile]{codigo/Makefile}
+
+\lstinputlisting[language={}, style=bashstyle, caption={Símbolos exportados y tamaños tras compilar}, label=lst:enlace]{codigo/salida_enlace.txt}
+
+El módulo \texttt{motor\_asm.py} (Código~\ref{lst:motor_py}) carga la biblioteca con \texttt{ctypes.CDLL},
+declara que la función recibe seis punteros a \texttt{double} y no devuelve valor, y reserva los
+arreglos de pesos una sola vez al iniciar el servicio. Si el archivo \texttt{.so} o los pesos no
+existen (por ejemplo en Windows nativo), \texttt{disponible()} devuelve falso y el servicio usa
+scikit-learn sin cambiar la interfaz.
+
+\lstinputlisting[style=pystyle, caption={Puente Python--ensamblador (\texttt{motor\_asm.py})}, label=lst:motor_py]{codigo/motor_asm.py}
+
+\subsection{Código Fuente Completo y Desensamblado.}
+
+\lstinputlisting[caption={Código fuente completo del motor (neurofit.asm)}, label=lst:asm_completo]{codigo/neurofit.asm}
+
+\lstinputlisting[language={}, style=bashstyle, basicstyle=\ttfamily\tiny, caption={Desensamblado de \texttt{neurofit.o} con \texttt{objdump -d -M intel} (direcciones relativas a la sección \texttt{.text})}, label=lst:desensamblado]{codigo/neurofit_desensamblado.txt}
+
+Del desensamblado se observan tres hechos útiles para la prueba de escritorio: la instrucción más larga mide 7 bytes (\texttt{sub rsp,0x80}); el salto \texttt{jb} de la
+estandarización se codifica \texttt{72 E3} (desplazamiento $-29$ en complemento a 2); y la función completa
+ocupa 264 bytes de código más 16 bytes de constantes en \texttt{.rodata}.

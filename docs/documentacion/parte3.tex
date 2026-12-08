@@ -1,0 +1,565 @@
+
+\clearpage
+% ============================================================
+\section{PLATAFORMA WEB Y ARQUITECTURA DEL SISTEMA.}
+\label{sec:plataforma}
+% ============================================================
+
+\subsection{Arquitectura en Tres Capas.}
+
+NeuroFit~AI separa responsabilidades en tres capas que se comunican por interfaces simples
+(Figura~\ref{fig:arquitectura}). Esta organización sigue la misma idea que el proyecto de
+referencia de la asignatura (motor, puente y página web) y permite probar y reemplazar cada
+capa por separado (Sommerville, 2016; Kruchten, 1995).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=1.2cm and 2.5cm, every node/.style={font=\small}]
+  \node[nodo=blue, text width=3.3cm, minimum height=2.5cm] (web) {\textbf{Capa de interfaz}\\ Next.js + React\\ MediaPipe (WASM)\\ Canvas y Pointer Events};
+  \node[nodo=violet, text width=3.9cm, minimum height=2.5cm, right=of web] (api) {\textbf{Capa de servicio}\\ FastAPI + Pydantic\\ \texttt{ctypes}\\ SQLite};
+  \node[nodo=red, text width=3.9cm, minimum height=2.5cm, right=of api] (asm) {\textbf{Capa de motor}\\ NASM x86-64\\ \texttt{libneurofit.so}\\ SSE2 + FPU x87};
+  \draw[flecha] ([yshift=0.4cm]web.east) -- node[above, etiqueta]{10 valores} ([yshift=0.4cm]api.west);
+  \draw[flecha] ([yshift=-0.4cm]api.west) -- node[below, etiqueta]{resultado} ([yshift=-0.4cm]web.east);
+  \draw[flecha] ([yshift=0.4cm]api.east) -- node[above, etiqueta]{punteros} ([yshift=0.4cm]asm.west);
+  \draw[flecha] ([yshift=-0.4cm]asm.west) -- node[below, etiqueta]{probs} ([yshift=-0.4cm]api.east);
+  \node[nodo=gray, text width=3.3cm, below=1.1cm of web] (cam) {Cámara y pantalla táctil del usuario};
+  \draw[flecha] (cam) -- node[right, etiqueta]{video (local)} (web);
+  \node[nodo=orange, text width=3.3cm, below=1.1cm of api] (db) {Archivo \texttt{neurofit.db}};
+  \draw[flecha, <->] (api) -- (db);
+\end{tikzpicture}
+\caption{Arquitectura en tres capas de NeuroFit AI. El video no sale de la capa de interfaz.}
+\label{fig:arquitectura}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{0.8pt}
+\renewcommand{\arraystretch}{1.3}
+\caption{Responsabilidades de cada capa}
+\label{tab:capas}
+{\small
+\begin{tabular}{|l|>{\raggedright\arraybackslash}p{0.30\textwidth}|>{\raggedright\arraybackslash}p{0.38\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Capa} & \textbf{Responsabilidad} & \textbf{Tecnología y archivos} \\
+\hline
+Interfaz & Capturar video, medir las diez métricas, guiar la prueba, mostrar resultados y historial. &
+Next.js 15, React 19; \texttt{web/\allowbreak lib/\allowbreak ocular.mjs}, \texttt{tactil.mjs}, \texttt{deteccion.js}; \texttt{web/\allowbreak components/\allowbreak }. \\ \hline
+Servicio & Validar las métricas, elegir el motor, calcular el índice, guardar y consultar el historial. &
+FastAPI; \texttt{servicio/\allowbreak app/\allowbreak main.py}, \texttt{modelo.py}, \texttt{db.py}, \texttt{motor\_asm.py}. \\ \hline
+Motor & Estandarizar, puntuar y aplicar softmax con aritmética de máquina. &
+NASM; \texttt{servicio/\allowbreak motor/\allowbreak neurofit.asm}. \\ \hline
+Entrenamiento & Generar o leer datos, entrenar, evaluar y exportar parámetros al motor. &
+scikit-learn; \texttt{servicio/\allowbreak entrenamiento/\allowbreak }. \\ \hline
+\end{tabular}}
+\end{table}
+
+\subsection{Estructura del Repositorio.}
+
+\begin{bloque}
+\begin{lstlisting}[language={}, style=bashstyle, caption={Estructura de carpetas del proyecto}, label=lst:arbol]
+NeuroFitAI/
+|-- LEEME_EJECUCION.txt      guia paso a paso para ejecutar
+|-- README.md, docker-compose.yml
+|-- docs/                    documentacion LaTeX y PDF
+|-- servicio/                servicio, motor y entrenamiento
+|   |-- app/                 main.py, modelo.py, motor_asm.py, db.py
+|   |-- motor/               neurofit.asm, Makefile
+|   |-- entrenamiento/       generar_datos, entrenar, exportar
+|   `-- modelo/  datos/  tests/
+`-- web/                     interfaz (Next.js)
+    |-- app/                 layout.js, page.js, globals.css
+    |-- components/          Inicio, Evaluar, Pasos, Resultados ...
+    `-- lib/                 ocular.mjs, tactil.mjs, deteccion.js ...
+\end{lstlisting}
+\end{bloque}
+
+\subsection{Recorrido de una Petición.}
+
+La Figura~\ref{fig:secuencia} muestra la secuencia completa de una evaluación, desde que la
+persona activa la cámara hasta que ve el resultado.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm, font=\footnotesize]
+  \foreach \x/\n in {0/Persona, 3.1/Navegador, 6.5/FastAPI, 9.6/Motor ASM}
+    {\node[nodo=blue, minimum width=2.4cm] at (\x,0) {\n}; \draw[dashed, gray] (\x,-0.5) -- (\x,-10.2);}
+  \draw[flecha] (0,-1) -- node[above]{activa la cámara} (3.1,-1);
+  \draw[flecha] (3.1,-2) -- node[above, sloped]{calibra y mide 70 s} (3.1,-3);
+  \draw[flecha] (0,-3.4) -- node[above]{toca y traza} (3.1,-3.4);
+  \draw[flecha] (3.1,-4.4) -- node[above, sloped]{calcula 10 métricas} (3.1,-5.4);
+  \draw[flecha] (3.1,-6.2) -- node[above]{POST /predecir} (6.5,-6.2);
+  \draw[flecha] (6.5,-7.0) -- node[above]{\texttt{nf\_clasificar(...)}} (9.6,-7.0);
+  \draw[flecha] (9.6,-7.7) -- node[above]{$p_0,p_1,p_2$, índice} (6.5,-7.7);
+  \draw[flecha] (6.5,-8.5) -- node[above, sloped]{guarda en SQLite} (6.5,-9.3);
+  \draw[flecha] (6.5,-9.7) -- node[above]{JSON} (3.1,-9.7);
+  \draw[flecha] (3.1,-10.0) -- node[above]{muestra el resultado} (0,-10.0);
+\end{tikzpicture}
+\caption{Diagrama de secuencia de una evaluación completa.}
+\label{fig:secuencia}
+\end{figure}
+
+\subsection{API del Servicio.}
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{0.8pt}
+\renewcommand{\arraystretch}{1.3}
+\caption{Endpoints del servicio FastAPI}
+\label{tab:endpoints}
+{\small
+\begin{tabular}{|l|l|p{0.5\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Método y ruta} & \textbf{Respuesta} & \textbf{Descripción} \\
+\hline
+\texttt{GET /salud} & JSON & Estado del servicio, si el modelo está cargado y si el motor ensamblador está disponible. \\ \hline
+\texttt{GET /modelo} & JSON & Algoritmo, origen de los datos, métricas, matriz de confusión e importancias. \\ \hline
+\texttt{GET /motor/info} & JSON & Estado del motor ensamblador, número de instrucciones y bytes de código (leídos del objeto con \texttt{objdump}) y el código fuente de \texttt{neurofit.asm}. \\ \hline
+\texttt{POST /motor/traza} & JSON & Recibe las 10 métricas y devuelve cada etapa del cálculo (estandarización, puntajes, máximo, exponenciales, softmax) junto con el resultado real del ensamblador y su diferencia. \\ \hline
+\texttt{POST /predecir} & JSON & Recibe las 10 métricas y el motor deseado; devuelve nivel, índice, probabilidades, recomendaciones y el motor que se usó. \\ \hline
+\texttt{GET /historial?limite=n} & JSON & Últimas $n$ evaluaciones (máximo 200). Si el servicio define \texttt{ADMIN\_PIN}, exige la cabecera \texttt{X-Admin-Pin}; sin ella responde 401. \\ \hline
+\texttt{POST /evaluaciones/\{id\}/etiqueta} & JSON & Guarda cómo se sentía realmente la persona (0, 1 o 2). Exige el \texttt{token} que entregó \texttt{/predecir}; con otro token responde 404. \\ \hline
+\end{tabular}}
+\end{table}
+
+Los modelos de entrada se generan desde una única definición de las características
+(\texttt{caracteristicas.py}), con su mínimo y máximo. Una petición con un valor fuera de rango
+(por ejemplo, PERCLOS mayor que 1) se rechaza con el código 422; la prueba automatizada
+\texttt{test\_rechaza\_fuera\_de\_rango} lo verifica.
+
+\begin{bloque}
+\begin{lstlisting}[language={}, style=bashstyle, caption={Ejemplo de respuesta de \texttt{POST /predecir} (valores reales con el motor ensamblador)}, label=lst:json]
+{
+  "id": 1,
+  "token": "k3XJq0b9QvT2",
+  "nivel_id": 2,
+  "nivel": "Fatiga severa",
+  "indice": 98.6,
+  "probabilidades": [0.0, 0.0278, 0.9722],
+  "motor": "asm",
+  "recomendaciones": ["Se detecta fatiga severa. Evita conducir, ...", "..."],
+  "origen_datos": "simulado"
+}
+\end{lstlisting}
+\end{bloque}
+
+\lstinputlisting[style=pystyle, caption={Servicio FastAPI (\texttt{main.py})}, label=lst:main_py]{codigo/main.py}
+
+\subsection{Modelo de Datos.}
+
+El historial se guarda en una tabla de SQLite. Se eligió SQLite porque no requiere instalar un
+servidor, el archivo viaja con el proyecto y es suficiente para la escala de una demostración;
+la capa \texttt{db.py} concentra todo el acceso, por lo que migrar a PostgreSQL implicaría
+cambiar solo ese archivo.
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{0.8pt}
+\renewcommand{\arraystretch}{1.3}
+\caption{Tabla \texttt{evaluaciones} de la base de datos}
+\label{tab:tabla_db}
+{\small
+\begin{tabular}{|l|l|p{0.5\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Columna} & \textbf{Tipo} & \textbf{Contenido} \\
+\hline
+\texttt{id} & integer, clave primaria & Identificador autoincremental. \\ \hline
+\texttt{creado\_en} & text & Fecha y hora UTC en formato ISO~8601. \\ \hline
+\texttt{nombre} & text, opcional & Alias de la persona (sin datos personales obligatorios). \\ \hline
+\texttt{caracteristicas} & text (JSON) & Las 10 métricas medidas. \\ \hline
+\texttt{nivel\_id} & integer & Nivel predicho (0, 1 o 2). \\ \hline
+\texttt{indice} & real & Índice 0--100. \\ \hline
+\texttt{probabilidades} & text (JSON) & $p_0$, $p_1$, $p_2$. \\ \hline
+\texttt{etiqueta} & integer, opcional & Nivel real declarado por la persona; sirve para reentrenar. \\ \hline
+\texttt{token} & text & Código secreto de la evaluación; solo quien lo recibió puede etiquetarla. \\ \hline
+\end{tabular}}
+\end{table}
+
+\subsection{Interfaz Web Responsive.}
+
+La interfaz tiene seis secciones (Inicio, Evaluación, Resultado, Motor ASM, Historial y Proyecto), accesibles desde una barra lateral en pantallas anchas y
+desde una barra inferior en teléfonos (el cambio ocurre a los 860~px de ancho). La paleta
+reserva los colores verde, ámbar y rojo exclusivamente para los tres niveles de resultado, de
+modo que el color siempre tenga significado; el texto del nivel acompaña siempre al color para
+no depender solo de él. Respeta la preferencia del sistema \texttt{prefers-reduced-motion} y
+ofrece una hoja de estilos de impresión que oculta la navegación para guardar el resultado como
+PDF.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\textwidth]{capturas/escritorio_inicio.png}
+\caption{Pantalla de inicio en escritorio. El iris del ojo sigue al puntero y el párpado
+parpadea cada 6.5 s.}
+\label{fig:cap_inicio}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\textwidth]{capturas/escritorio_evaluar.png}
+\caption{Inicio de la evaluación: indicaciones, alias opcional y aviso de privacidad.}
+\label{fig:cap_evaluar}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{minipage}{0.48\textwidth}\centering
+\includegraphics[width=\textwidth]{capturas/escritorio_reaccion.png}
+\par\smallskip{\footnotesize \textit{Prueba de reacción: aparece un círculo violeta.}}
+\end{minipage}\hfill
+\begin{minipage}{0.48\textwidth}\centering
+\includegraphics[width=\textwidth]{capturas/escritorio_trazo.png}
+\par\smallskip{\footnotesize \textit{Prueba de trazo: círculo punteado y recorrido del puntero.}}
+\end{minipage}
+\caption{Pruebas táctiles capturadas durante la prueba automatizada en un navegador real.}
+\label{fig:cap_tactil}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth]{capturas/escritorio_resultados_a.png}
+\caption{Pantalla de resultado: medidor, nivel, probabilidades y recomendaciones.}
+\label{fig:cap_resultado}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth]{capturas/escritorio_resultados_b.png}
+\caption{Detalle de las diez métricas con su referencia y el mapa de calor de la mirada.}
+\label{fig:cap_metricas}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\textwidth]{capturas/escritorio_historial.png}
+\caption{Historial con evolución del índice y tabla de evaluaciones (datos de demostración).}
+\label{fig:cap_historial}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{minipage}{0.3\textwidth}\centering\includegraphics[width=\textwidth]{capturas/movil_inicio.png}\end{minipage}\hfill
+\begin{minipage}{0.3\textwidth}\centering\includegraphics[width=\textwidth]{capturas/movil_resultados.png}\end{minipage}\hfill
+\begin{minipage}{0.3\textwidth}\centering\includegraphics[width=\textwidth]{capturas/movil_proyecto.png}\end{minipage}
+\caption{Versión móvil (390 px de ancho): inicio, resultado y proyecto, con la navegación en la barra inferior.}
+\label{fig:cap_movil}
+\end{figure}
+
+\subsection{Pantalla Motor ASM: Ver Funcionar el Ensamblador.}
+\label{sec:pantalla_motor}
+
+Para que el público pueda \textit{ver} lo que hace el ensamblador, la interfaz incluye la pantalla \textbf{Motor ASM}
+(Figura~\ref{fig:cap_motor}). Muestra las cinco etapas del cálculo como tarjetas seleccionables. Al elegir una, presenta
+los números de esa etapa (por ejemplo, para la exponencial, el valor de $y$, el entero $n$, la fracción $f$ y el resultado de
+\texttt{F2XM1} de cada clase) y resalta en el código fuente de \texttt{neurofit.asm} las líneas que la ejecutan. Las líneas se
+localizan a partir de los comentarios \texttt{; ---- n)} del propio archivo, de modo que la pantalla sigue funcionando si el
+código se modifica. También indica cuántas instrucciones y bytes tiene el objeto compilado y permite elegir los datos de
+entrada: el último resultado del usuario o dos ejemplos (perfil Óptimo y fatiga alta).
+
+Un detalle de honestidad técnica: el motor ensamblador solo devuelve el resultado final. Los pasos intermedios se reproducen
+en Python (\texttt{traza\_motor.py}) con las mismas fórmulas y en el mismo orden, y la pantalla compara ese resultado con el
+que entrega la rutina ensamblada real. En la prueba automatizada \texttt{test\_motor\_traza\_coincide\_con\_el\_ensamblador}
+la diferencia es menor que $10^{-9}$ (en uso normal, del orden de $10^{-16}$).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\textwidth]{capturas/motor_pantalla.png}
+\caption{Pantalla Motor ASM con la etapa de la exponencial seleccionada.}
+\label{fig:cap_motor}
+\end{figure}
+
+\subsection{Medidas de Seguridad y Privacidad.}
+
+\begin{itemize}[leftmargin=*]
+\item \textbf{Video local:} los cuadros se procesan en el navegador; la aplicación solo transmite
+las diez métricas numéricas. Al terminar la prueba ocular, la cámara se apaga y se liberan sus
+pistas de video.
+\item \textbf{Validación en el servidor:} cada característica tiene un rango; los valores
+fuera de rango se rechazan y el cliente además satura los valores antes de enviarlos.
+\item \textbf{Un solo puerto público y sin CORS:} la interfaz reenvía las llamadas \texttt{/api/*} al servicio
+(\textit{rewrites} de Next.js), de modo que solo hay que compartir la dirección de la web. El servicio sigue
+restringiendo orígenes (\texttt{CORS\_ORIGINS}) y métodos (GET y POST).
+\item \textbf{Token por evaluación:} cada resultado entrega un código aleatorio; sin él no se puede cambiar la
+etiqueta de una evaluación ajena, lo que protege el conjunto de datos de manipulaciones.
+\item \textbf{PIN para el historial:} con la variable \texttt{ADMIN\_PIN} el historial (que lista alias y
+resultados de todos) solo se entrega a quien conozca el PIN; se compara en tiempo constante.
+\item \textbf{Consultas parametrizadas:} todas las sentencias SQL usan parámetros enlazados, lo
+que evita inyección SQL.
+\item \textbf{Minimización de datos:} no se guardan imágenes, nombres reales obligatorios ni
+identificadores del dispositivo.
+\item \textbf{Memoria segura en el motor:} las variables locales están en la pila y los índices
+de los bucles son fijos (10 y 3), por lo que la rutina no puede escribir fuera de los arreglos
+que entrega el invocador.
+\item \textbf{Limitación conocida:} no hay cuentas de usuario ni límite de peticiones. Para un despliegue
+público permanente se recomienda añadir inicio de sesión, limitación de tasa, HTTPS en el servicio y
+cifrado en reposo del historial.
+\end{itemize}
+
+\clearpage
+% ============================================================
+\section{MÓDULO DE VISIÓN: MEDICIÓN OCULAR.}
+\label{sec:vision}
+% ============================================================
+
+\subsection{Captura de Video y Detección de la Malla Facial.}
+
+El archivo \texttt{deteccion.js} encapsula la cámara y MediaPipe en un \textit{hook} de React.
+Al activar la cámara, descarga y crea el \textit{Face Landmarker} en modo \texttt{VIDEO}
+con un rostro como máximo (primero con el delegado GPU y, si falla, con CPU), solicita la cámara con
+\texttt{getUserMedia} a 640$\times$480 y 30 cuadros por segundo ideales, y arranca un bucle con
+\texttt{requestAnimationFrame}. En cada vuelta solo se procesa un cuadro nuevo (cuando cambia
+\texttt{video.currentTime}), se obtienen los 478 puntos y se calcula, con
+\texttt{medirCuadro}, el EAR y la posición del iris. El resultado se reparte a los
+suscriptores (la vista previa y la prueba) sin pasar por el estado de React, para evitar
+renderizados por cuadro.
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{0.8pt}
+\renewcommand{\arraystretch}{1.3}
+\caption{Cuadro medido que reciben los suscriptores}
+\label{tab:cuadro}
+{\small
+\begin{tabular}{|l|p{0.7\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Campo} & \textbf{Significado} \\
+\hline
+\texttt{t} & Marca de tiempo del cuadro, en milisegundos (\texttt{performance.now}). \\ \hline
+\texttt{ok} & Verdadero si se detectó un rostro en este cuadro. \\ \hline
+\texttt{ear} & EAR promedio de ambos ojos (0 si no hay rostro). \\ \hline
+\texttt{gx}, \texttt{gy} & Posición relativa del iris dentro del ojo (Sección~\ref{sec:mirada}). \\ \hline
+\texttt{lm} & Los 478 puntos normalizados, usados para dibujar la vista previa. \\ \hline
+\end{tabular}}
+\end{table}
+
+\subsection{Protocolo de la Prueba Ocular.}
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{0.8pt}
+\renewcommand{\arraystretch}{1.3}
+\caption{Parámetros del protocolo ocular (definidos en \texttt{config.js})}
+\label{tab:protocolo_ocular}
+{\small
+\begin{tabular}{|l|c|p{0.45\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Etapa} & \textbf{Duración} & \textbf{Qué hace la persona} \\
+\hline
+Calibración & 4 s & Mira un punto fijo central con los ojos abiertos con naturalidad. \\ \hline
+Cuenta regresiva & 3 s & Se prepara; se explica que no debe mover la cabeza. \\ \hline
+Seguimiento & 30 s & Sigue con la mirada un punto amarillo que salta cada 1.9 s a una de nueve posiciones de una cuadrícula, sin repetir dos veces seguidas la misma. \\ \hline
+\end{tabular}}
+\end{table}
+
+Las nueve posiciones (centro, cuatro esquinas, y cuatro puntos medios de los bordes) obligan a
+movimientos horizontales, verticales y diagonales. En 30~s se generan 18 objetivos para
+cubrir toda la prueba. El salto casi instantáneo del punto (transición de 0.1~s) provoca
+sacadas de amplitud conocida.
+
+\subsection{Medición por Cuadro: EAR e Iris.}
+\label{sec:mirada}
+
+Para cada ojo se toman sus seis puntos (Tabla~\ref{tab:landmarks}). Como las coordenadas de MediaPipe
+están normalizadas respecto al ancho y al alto de la imagen (que no son iguales, p.\,ej.\ 4:3),
+primero se multiplica $x$ por la relación de aspecto $A=\mathrm{ancho}/\mathrm{alto}$ del video, de modo que
+las distancias sean realmente proporcionales. Después:
+\begin{equation}
+\mathrm{EAR}_{ojo}=\frac{d(p_2,p_6)+d(p_3,p_5)}{2\,d(p_1,p_4)},\qquad
+\mathrm{EAR}=\frac{\mathrm{EAR}_A+\mathrm{EAR}_B}{2}.
+\end{equation}
+La posición del iris se expresa en unidades del ancho del ojo $a=x_{\max}-x_{\min}$ (calculado
+con los seis puntos): 
+\begin{equation}
+g_x=\frac{x_{iris}-x_{\min}}{a},\qquad g_y=\frac{y_{iris}-\bar y_{ojo}}{a},
+\end{equation}
+con $\bar y_{ojo}$ el promedio vertical de los seis puntos. Con la mirada al centro, $g_x\approx0.5$
+y $g_y\approx0$; los valores promedian ambos ojos. Al normalizar por el ancho del ojo, las
+velocidades y dispersiones no dependen de la distancia a la cámara.
+
+\subsection{Calibración Personal.}
+
+Durante 4~s se guardan los cuadros con rostro detectado y se toma la \textbf{mediana} de su EAR
+como la apertura base $\mathrm{EAR}_0$ de la persona. La mediana es robusta ante un parpadeo
+ocasional. Se exigen al menos 40 cuadros válidos y $\mathrm{EAR}_0\ge0.10$; si no, se solicita
+repetir con más luz y más cerca de la cámara.
+
+\subsection{Detección de Parpadeos con Histéresis.}
+
+Un único umbral produciría falsos parpadeos cuando el EAR oscila cerca del valor límite. Se usa
+una máquina de dos estados con \textit{histéresis}: el ojo pasa a \textsc{Cerrado} cuando
+$\mathrm{EAR}<0.72\,\mathrm{EAR}_0$ y regresa a \textsc{Abierto} solo cuando
+$\mathrm{EAR}>0.82\,\mathrm{EAR}_0$. Cada ciclo cerrado--abierto de al menos 50~ms se cuenta como un parpadeo y
+su duración es el tiempo entre ambos cambios. Si se pierde el rostro durante un cierre, el
+evento se descarta.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=5.6cm, every node/.style={font=\small}]
+  \node[nodo=green, minimum width=2.6cm, minimum height=1.1cm] (a) {Abierto};
+  \node[nodo=red, minimum width=2.6cm, minimum height=1.1cm, right=of a] (c) {Cerrado};
+  \draw[flecha] (a) to[bend left=25] node[above, text width=5cm, align=center]{$\mathrm{EAR}<0.72\,\mathrm{EAR}_0$\\ se guarda $t_{ini}$} (c);
+  \draw[flecha] (c) to[bend left=25] node[below, text width=5.6cm, align=center]{$\mathrm{EAR}>0.82\,\mathrm{EAR}_0$\\ si $t-t_{ini}\ge50$ ms: parpadeo} (a);
+  \draw[flecha, dashed] (c) to[out=60,in=120,looseness=6] node[above]{sin rostro: descartar} (c);
+\end{tikzpicture}
+\caption{Máquina de estados con histéresis para contar parpadeos.}
+\label{fig:estados_parpadeo}
+\end{figure}
+
+La \textbf{frecuencia} se calcula dividiendo el número de parpadeos entre el \textit{tiempo válido}
+expresado en minutos, y la \textbf{duración} es el promedio de las duraciones. El tiempo válido suma
+los intervalos entre cuadros consecutivos con rostro detectado, limitando cada intervalo a 200~ms
+para que un salto por pérdida de cámara no se cuente como tiempo observado.
+
+\subsection{PERCLOS, Sacadas y Fijación.}
+
+\begin{itemize}[leftmargin=*]
+\item \textbf{PERCLOS} $=\dfrac{\text{tiempo con }\mathrm{EAR}<0.25\,\mathrm{EAR}_0}{\text{tiempo válido}}$.
+\item \textbf{Velocidad de sacada.} Entre cuadros consecutivos separados por no más de 100~ms y sin
+parpadeo, se calcula $v=\sqrt{\Delta g_x^2+\Delta g_y^2}\,/\,\Delta t$ en anchos de ojo por
+segundo. Los valores mayores que 0.9 se consideran sacadas y se promedian.
+\item \textbf{Inestabilidad de la fijación.} Para cada punto guía se descartan los primeros
+600~ms (el ojo aún se desplaza) y, con los cuadros restantes (mínimo 8), se calcula
+$\sqrt{\sigma_{g_x}^2+\sigma_{g_y}^2}$. La característica es el promedio de esas dispersiones.
+\end{itemize}
+
+Debe señalarse una limitación: a 30 cuadros por segundo una sacada real de 30--50~ms queda
+registrada en uno o dos cuadros, por lo que la velocidad medida es una \textit{subestimación}
+y un valor relativo, útil para comparar a una persona consigo misma, no una velocidad absoluta
+en grados por segundo. Los umbrales de la Tabla~\ref{tab:umbrales} son valores iniciales
+razonables que deben calibrarse con datos reales.
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{0.8pt}
+\renewcommand{\arraystretch}{1.3}
+\caption{Umbrales del análisis ocular (objeto \texttt{UMBRALES} en \texttt{ocular.mjs})}
+\label{tab:umbrales}
+{\small
+\begin{tabular}{|l|c|p{0.5\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Parámetro} & \textbf{Valor} & \textbf{Uso} \\
+\hline
+\texttt{cierre} & 0.72 & El ojo se considera cerrado si EAR $<$ 72\,\% de la base. \\ \hline
+\texttt{apertura} & 0.82 & El ojo se considera abierto si EAR $>$ 82\,\% de la base (histéresis). \\ \hline
+\texttt{perclos} & 0.25 & Casi cerrado: EAR $<$ 25\,\% de la base (aproxima el 80\,\% de cierre). \\ \hline
+\texttt{minParpadeoMs} & 50 ms & Duración mínima para contar un parpadeo. \\ \hline
+\texttt{sacada} & 0.9 ojo/s & Velocidad mínima para considerar un movimiento como sacada. \\ \hline
+\texttt{ignorarFijacionMs} & 600 ms & Tiempo de ajuste tras un salto del punto guía. \\ \hline
+\end{tabular}}
+\end{table}
+
+\subsection{Mapa de Calor de la Mirada.}
+
+Para mostrar \textit{dónde} miró la persona sin un calibrador de pantalla, la propia prueba
+actúa de calibración: para cada punto guía con al menos 8 cuadros estables se toma la mediana de
+$(g_x,g_y)$ y se ajusta, por mínimos cuadrados y por separado en cada eje, una recta
+$X_{pantalla}=a\,g_x+b$ (y análoga para $Y$). Con esa recta se proyectan todos los cuadros
+estables a coordenadas de pantalla entre 0 y 1 (se limitan a ese rango), y se dibujan en un lienzo con
+gradientes radiales de baja opacidad que se acumulan en el canal alfa; después se colorea cada píxel con una
+paleta azul--verde--amarillo--rojo según su densidad. Si la dispersión de los datos es casi
+nula, se usa una ganancia fija como respaldo. La prueba automatizada comprueba que, si el iris está en
+$g_x=0.6$ cuando el punto está en $x=0.1$ y en $0.4$ cuando está en $0.9$, el mapa coloca los
+puntos en esas posiciones.
+
+\subsection{Control de Calidad de la Medición.}
+
+Al terminar los 30~s se verifica que el rostro haya sido detectado durante al menos el 60\,\% del
+tiempo. Si no, la aplicación no envía los datos al modelo y solicita repetir la prueba con
+consejos concretos (luz de frente, rostro dentro del recuadro). Esta regla evita que una medición
+defectuosa produzca un índice engañoso.
+
+\lstinputlisting[style=jsstyle, caption={Análisis ocular completo (\texttt{ocular.mjs})}, label=lst:ocular]{codigo/ocular.mjs}
+
+\lstinputlisting[style=jsstyle, caption={Cámara y detección con MediaPipe (\texttt{deteccion.js})}, label=lst:deteccion]{codigo/deteccion.js}
+
+\clearpage
+% ============================================================
+\section{MÓDULO TÁCTIL: MEDICIÓN MOTORA.}
+\label{sec:tactil}
+% ============================================================
+
+\subsection{Prueba de Reacción.}
+
+Dura 15~s. Después de una cuenta regresiva de 3~s, aparece un círculo violeta de 76~px en una
+posición aleatoria (entre el 12\,\% y el 88\,\% del ancho y entre el 18\,\% y el 82\,\% del
+alto) tras una espera aleatoria de 0.6 a 1.6~s. La persona debe tocarlo lo antes posible.
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{0.8pt}
+\renewcommand{\arraystretch}{1.3}
+\caption{Eventos de la prueba de reacción y cómo se registran}
+\label{tab:eventos_reaccion}
+{\small
+\begin{tabular}{|l|p{0.38\textwidth}|p{0.32\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Evento} & \textbf{Condición} & \textbf{Registro} \\
+\hline
+Respuesta & Se toca el círculo mientras está visible. & $TR=t_{\text{toque}}-t_{\text{aparición}}$ \\ \hline
+Omisión & Pasan 1.5~s sin tocarlo; el círculo desaparece. & \texttt{omisiones} $+1$ \\ \hline
+Anticipación (toque en vacío) & Se toca la pantalla fuera del círculo. & \texttt{anticipaciones} $+1$ \\ \hline
+\end{tabular}}
+\end{table}
+
+Las tres métricas resultantes son:
+\begin{align}
+\overline{TR}&=\frac{1}{n}\sum_{j=1}^{n}TR_j, &
+s_{TR}&=\sqrt{\frac{1}{n}\sum_{j}(TR_j-\overline{TR})^2}, &
+\text{errores}&=\frac{\text{omisiones}+\text{anticipaciones}}{\text{estímulos}+\text{anticipaciones}}.
+\end{align}
+Si la persona no responde a ningún estímulo, se asigna $\overline{TR}=1500$~ms y $s_{TR}=0$, de
+modo que una falta total de respuesta se interprete como el peor desempeño y no como un
+valor perdido. La temporización utiliza \texttt{performance.now}, un reloj monótono de
+resolución sub-milisegundo, y los toques se capturan con \texttt{pointerdown} para evitar el
+retardo de 300~ms que algunos teléfonos añaden al evento \texttt{click}.
+
+\subsection{Prueba de Trazo.}
+
+Dura 15~s. Se dibuja un círculo punteado de radio $R=0.36\,\min(\text{ancho},\text{alto})$ del lienzo
+y la persona lo recorre repetidamente con el dedo o el ratón. Se registran la posición y
+la marca de tiempo de cada evento de puntero (incluidos los eventos agrupados que entrega
+\texttt{getCoalescedEvents}, que aumentan la densidad de muestreo) y un número de trazo que
+cambia cada vez que se levanta el dedo.
+
+\subsubsection{Desviación del trazo.}
+
+\begin{equation}
+\mathrm{desv\_trazo}=\frac{1}{N}\sum_{j=1}^{N}\frac{\bigl|\,\lVert P_j-C\rVert-R\,\bigr|}{R},
+\end{equation}
+con $C$ el centro del círculo. Se expresa en radios para no depender del tamaño de la pantalla.
+
+\subsubsection{Jerk.}
+
+Los eventos de puntero llegan a intervalos irregulares, por lo que derivar directamente
+amplificaría el ruido. El procedimiento, aplicado por trazo (de al menos 400~ms), es:
+
+\begin{enumerate}[leftmargin=*]
+\item \textbf{Remuestreo uniforme} cada $\Delta t=50$~ms mediante interpolación lineal.
+\item \textbf{Rapidez} $v_k=\lVert P_k-P_{k-1}\rVert/(R\,\Delta t)$ en radios por segundo.
+\item \textbf{Suavizado} con promedio móvil de 3 puntos.
+\item \textbf{Aceleración} $a_k=(v_k-v_{k-1})/\Delta t$ y \textbf{jerk} $j_k=(a_k-a_{k-1})/\Delta t$.
+\item $\mathrm{jerk\_medio}$ es el promedio de $|j_k|$ en todos los trazos. La medición es
+válida si se obtienen al menos 30 muestras de jerk (unos 1.5~s de trazo continuo).
+\end{enumerate}
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{0.8pt}
+\renewcommand{\arraystretch}{1.3}
+\caption{Comportamiento de las métricas táctiles ante señales de prueba}
+\label{tab:tactil_pruebas}
+{\small
+\begin{tabular}{|p{0.42\textwidth}|c|c|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Señal de prueba} & \textbf{desv\_trazo} & \textbf{jerk\_medio} \\
+\hline
+Círculo perfecto, 1 vuelta cada 2 s (prueba unitaria) & $<0.001$ & $<5$ \\ \hline
+Mismo círculo con perturbación radial de 6\,\% (prueba unitaria) & mayor & más de 5 veces el anterior \\ \hline
+Ratón simulado en el navegador, ruido gaussiano de 4 px (prueba de integración) & 0.014 & 11.05 \\ \hline
+\end{tabular}}
+\end{table}
+
+En la prueba de integración con un navegador real controlado por programa, la prueba de reacción
+(cinco estímulos tocados con 300~ms de retardo, una omisión intencional y un toque en vacío)
+produjo $\overline{TR}=369.3$~ms, $s_{TR}=23.2$~ms y 44.4\,\% de errores, valores coherentes con el
+guion ejecutado.
+
+\lstinputlisting[style=jsstyle, caption={Análisis motor (\texttt{tactil.mjs})}, label=lst:tactil]{codigo/tactil.mjs}

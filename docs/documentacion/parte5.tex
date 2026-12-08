@@ -1,0 +1,297 @@
+
+\clearpage
+% ============================================================
+\section{PRUEBAS Y RESULTADOS.}
+\label{sec:resultados}
+% ============================================================
+
+\subsection{Estrategia de Pruebas.}
+
+Cada capa tiene pruebas propias que se ejecutan con un solo comando (Código~\ref{lst:pruebas_cmd}). En total
+son 18 pruebas automatizadas, todas aprobadas (Código~\ref{lst:salida_pruebas}).
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.35}
+\caption{Pruebas automatizadas del proyecto}
+\label{tab:pruebas}
+\small
+\begin{tabular}{|l|>{\raggedright\arraybackslash}p{0.47\textwidth}|c|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Archivo} & \textbf{Qué verifica} & \textbf{Estado} \\
+\hline
+\texttt{analisis.test.mjs} (8) & EAR de calibración; 10 parpadeos sintéticos $\to$ tasa $\approx20$/min, duración 130--200~ms y PERCLOS entre 3 y 8\,\%; fracción válida nula sin rostro; EAR e iris de un ojo sintético; mapa de calor en las posiciones del punto guía; promedio y errores de la reacción; círculo perfecto con jerk $<5$; temblor que multiplica el jerk por más de 5. & Aprobadas \\ \hline
+\texttt{test\_api.py} (8) & \texttt{/salud}; niveles Óptimo y Fatiga para perfiles extremos; rechazo 422 de valores fuera de rango; historial y etiquetado con token (incluido el 404 de un identificador inexistente); rechazo de una etiqueta con token falso; historial protegido con PIN (401 sin PIN o con PIN incorrecto, 200 con el correcto); peso táctil por defecto de 0.4; y la traza de la pantalla Motor ASM, cuyo resultado debe coincidir con el del ensamblador. & Aprobadas \\ \hline
+\texttt{test\_motor\_asm.py} (2) & El motor ensamblador coincide con NumPy en 200 vectores aleatorios (tolerancia $10^{-9}$) y no desborda con valores extremos. & Aprobadas \\ \hline
+\end{tabular}
+\end{table}
+
+\lstinputlisting[language={}, style=bashstyle, caption={Salida de las pruebas automatizadas}, label=lst:salida_pruebas]{codigo/salida_pruebas.txt}
+
+\subsection{Equivalencia Numérica entre el Motor en Ensamblador y NumPy.}
+\label{sec:equivalencia}
+
+Se comparó la salida del motor con una implementación de referencia en NumPy (misma estandarización,
+mismos pesos, \texttt{numpy.exp}) con 10\,000 vectores generados multiplicando un perfil base por
+factores aleatorios entre 0.3 y 3.0 en cada componente (semilla 3).
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{0.8pt}
+\renewcommand{\arraystretch}{1.3}
+\caption{Diferencia máxima entre el motor ensamblador y NumPy (10\,000 vectores)}
+\label{tab:equivalencia}
+{\small
+\begin{tabular}{|l|c|c|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Magnitud} & \textbf{Error absoluto máximo} & \textbf{En unidades de $\varepsilon=2.2\times10^{-16}$} \\
+\hline
+Probabilidades $p_0,p_1,p_2$ & $6.1\times10^{-16}$ & $\approx2.7$ \\ \hline
+Índice (escala 0--100) & $4.3\times10^{-14}$ & error relativo $\approx4\times10^{-16}$ \\ \hline
+Ejemplo de la prueba de escritorio (índice) & $0$ (ambos 98.6117289076601) & 0 \\ \hline
+\end{tabular}}
+\end{table}
+
+El error máximo es del orden de pocas unidades de la épsilon de máquina de la doble precisión, es
+decir, el esperado por el redondeo (Goldberg, 1991; IEEE, 2019). Las diferencias provienen de que la
+FPU x87 trabaja internamente con 80 bits y de que la biblioteca de NumPy usa su propia
+aproximación de la exponencial. La segunda parte de la hipótesis de trabajo queda confirmada.
+
+\subsection{Rendimiento.}
+
+Se midió el costo de una clasificación de tres maneras: la rutina ensamblada llamada desde un programa
+en C compilado con \texttt{gcc -O2} (20 millones de llamadas), y las tres variantes llamadas desde
+Python (100\,000 llamadas cada una): el motor ensamblador mediante \texttt{ctypes}, la referencia en
+NumPy y una versión en Python puro. Entorno: Linux x86-64, Python 3.12.3.
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{0.8pt}
+\renewcommand{\arraystretch}{1.3}
+\caption{Tiempo por clasificación}
+\label{tab:rendimiento}
+{\small
+\begin{tabular}{|l|c|c|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Variante} & \textbf{Tiempo por llamada} & \textbf{Llamadas por segundo} \\
+\hline
+Rutina ensamblada llamada desde C & 151--155 ns & $\approx6.5$ millones \\ \hline
+Motor ensamblador desde Python (\texttt{ctypes}) & 3.41 \textmu s & $\approx293$ mil \\ \hline
+Python puro & 3.74 \textmu s & $\approx267$ mil \\ \hline
+NumPy (vectorizado) & 4.37 \textmu s & $\approx229$ mil \\ \hline
+\end{tabular}}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[ybar, ymode=log, width=0.85\textwidth, height=6.4cm, ymin=50, ymax=10000, bar width=26pt,
+  symbolic x coords={ASM desde C, ASM desde Python, Python puro, NumPy}, xtick=data,
+  x tick label style={font=\footnotesize}, ylabel={ns por llamada (escala log)}, nodes near coords,
+  nodes near coords style={font=\scriptsize}, enlarge x limits=0.18, ymajorgrids]
+\addplot[fill=blue!55!black] coordinates {(ASM desde C,153) (ASM desde Python,3410) (Python puro,3740) (NumPy,4370)};
+\end{axis}
+\end{tikzpicture}
+\caption{Tiempo por clasificación en nanosegundos (escala logarítmica).}
+\label{fig:rendimiento}
+\end{figure}
+
+\textbf{Interpretación.} La rutina ensamblada es unas 22 veces más rápida que cualquiera de las variantes
+medidas desde Python (153~ns frente a 3.4--4.4~\textmu s), pero al llamarla desde Python casi todo el
+tiempo (unos 3.26~\textmu s, el 95\,\%) se va en el costo de \texttt{ctypes}: convertir los arreglos y
+cruzar la frontera entre lenguajes. Por eso, \emph{en esta aplicación el ensamblador no acelera de forma perceptible el
+resultado}, y no es necesario que lo haga: se clasifica una vez cada 70 segundos. Su valor es formativo (comprender
+exactamente qué hace el procesador en una inferencia) y técnico, porque la rutina es reentrante y
+muy pequeña. Para obtener una ventaja real de rendimiento habría que clasificar muchas muestras en un solo
+llamado (procesamiento por lotes), lo que queda como trabajo futuro.
+
+\subsection{Tamaño del Programa.}
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{0.8pt}
+\renewcommand{\arraystretch}{1.3}
+\caption{Tamaño de los componentes del proyecto}
+\label{tab:tamano}
+{\small
+\begin{tabular}{|l|c|c|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Componente} & \textbf{Archivos} & \textbf{Líneas} \\
+\hline
+Motor ensamblador (\texttt{neurofit.asm}) & 1 & 123 \\ \hline
+Servicio y entrenamiento (Python, sin pruebas) & 12 & 731 \\ \hline
+Lógica de medición (\texttt{ocular.mjs}, \texttt{tactil.mjs}) & 2 & 231 \\ \hline
+Interfaz (componentes, páginas, hooks, API, configuración) & 16 & 1\,581 \\ \hline
+Estilos (\texttt{globals.css}) & 1 & 306 \\ \hline
+Pruebas automatizadas (Python y JavaScript) & 3 & 199 \\ \hline
+\end{tabular}}
+\end{table}
+
+El código objeto del motor ocupa 264~bytes de instrucciones y 16~bytes de constantes; la biblioteca
+\texttt{libneurofit.so} completa pesa 14\,256~bytes por la cabecera ELF y las tablas de enlace.
+
+\subsection{Pruebas Funcionales de la Interfaz.}
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.35}
+\caption{Escenarios funcionales y su estado de verificación}
+\label{tab:funcionales}
+\small
+\begin{tabular}{|>{\raggedright\arraybackslash}p{0.30\textwidth}|>{\raggedright\arraybackslash}p{0.38\textwidth}|>{\raggedright\arraybackslash}p{0.2\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Escenario} & \textbf{Comportamiento esperado} & \textbf{Verificación} \\
+\hline
+Pantalla de inicio y navegación & Cinco secciones; barra inferior en móvil. & Manual en navegador (escritorio y 390 px). \\ \hline
+Prueba de reacción & Estímulos aleatorios; métricas coherentes con el guion. & Navegador automatizado. \\ \hline
+Prueba de trazo & Dibuja el recorrido; devuelve desviación y jerk válidos. & Navegador automatizado. \\ \hline
+Resultado, historial y proyecto & Medidor, métricas, mapa de calor, gráfica y matriz de confusión. & Navegador, con datos de demostración. \\ \hline
+Motor no disponible & El servicio responde con scikit-learn y lo indica. & Manual con \texttt{"motor":"sklearn"}. \\ \hline
+Valor fuera de rango / id inexistente / token falso & Códigos 422 y 404. & Automatizada. \\ \hline
+Falla al descargar el modelo de visión & Mensaje claro y reintento. & Observada (sin internet en el entorno de pruebas). \\ \hline
+Detección real de parpadeos con cámara & EAR, calibración y mapa de calor con un rostro real. & \textbf{Pendiente}: requiere cámara y el modelo descargado. \\ \hline
+\end{tabular}
+\end{table}
+
+\subsection{Interpretación de los Resultados.}
+
+\begin{itemize}[leftmargin=*]
+\item El sistema funciona de extremo a extremo: mide, valida, clasifica con el motor ensamblador, guarda y muestra.
+\item El motor reproduce la referencia numérica con error de unos pocos épsilon de máquina.
+\item Las métricas de clasificación (exactitud 94.2\,\%, $F_1$ 0.942) corresponden a datos simulados y
+\textbf{no} son evidencia de validez clínica o conductual.
+\item La detección con cámara real es la parte que más depende del entorno y debe calibrarse con la
+primera ronda de datos reales.
+\end{itemize}
+
+\clearpage
+% ============================================================
+\section{GUÍA DE DEMOSTRACIÓN EN LA FERIA.}
+% ============================================================
+
+\subsection{Preparación Previa.}
+
+\begin{enumerate}[leftmargin=*]
+\item \textbf{Un día antes:} ejecutar todo una vez con internet para que se descargue el modelo de visión y guardarlo en
+\texttt{web/public/modelos/} (Paso 8 de la guía).
+\item Compilar la interfaz con \texttt{npm run build} y ejecutarla con \texttt{npm start}.
+\item Comprobar \texttt{http://localhost:8000/salud} (\texttt{motor\_asm: true}).
+\item Probar la cámara en el lugar de la feria: luz de frente, sin ventanas a la espalda de la persona.
+\item Tener a mano una captura del resultado y el PDF de este documento por si falla la cámara.
+\end{enumerate}
+
+\subsection{Guion de la Demostración (5 minutos).}
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.35}
+\caption{Guion de presentación}
+\label{tab:guion}
+\small
+\begin{tabular}{|c|c|>{\raggedright\arraybackslash}p{0.62\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Min.} & \textbf{Qué se muestra} & \textbf{Qué se dice} \\
+\hline
+0:00 & Pantalla de inicio & El problema (fatiga y estrés) y la idea: medir comportamiento con la cámara y la pantalla, no con cuestionarios. \\ \hline
+0:45 & Voluntario del jurado hace la evaluación & Explicar en vivo la calibración, el punto guía (sacadas), la prueba de reacción y el trazo. \\ \hline
+2:45 & Resultado & Medidor, nivel, diez métricas, mapa de calor. Aclarar que el modelo está entrenado con datos simulados. \\ \hline
+3:30 & Terminal: motor en ensamblador & Mostrar \texttt{neurofit.asm}, \texttt{objdump -d} y la llamada desde Python; explicar softmax y la exponencial con x87. \\ \hline
+4:30 & Pantalla Proyecto & Arquitectura, equivalencia con NumPy y plan de datos reales. \\ \hline
+\end{tabular}
+\end{table}
+
+\subsection{Demostración del Motor en Consola.}
+
+\begin{bloque}
+\begin{lstlisting}[language={}, style=bashstyle, caption={Comandos para mostrar el motor en vivo}, label=lst:demo_consola]
+cd NeuroFitAI/servicio
+objdump -d -M intel motor/neurofit.o | less     # instrucciones reales y sus bytes
+nm -D motor/libneurofit.so | grep nf_           # simbolo exportado
+python - <<'PY'
+from app import motor_asm
+motor_asm.cargar()
+x = [12, 330, 0.20, 1.7, 0.026, 430, 130, 0.28, 0.14, 55]
+probs, indice = motor_asm.clasificar(x)
+print(probs, indice)                            # [~0, 0.0278, 0.9722]  98.61
+PY
+\end{lstlisting}
+\end{bloque}
+
+\subsection{Preguntas Frecuentes del Jurado.}
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.35}
+\caption{Preguntas probables y respuestas sugeridas}
+\label{tab:preguntas}
+\small
+\begin{tabular}{|>{\raggedright\arraybackslash}p{0.34\textwidth}|>{\raggedright\arraybackslash}p{0.56\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Pregunta} & \textbf{Respuesta} \\
+\hline
+¿Qué parte está en ensamblador? & La inferencia del clasificador: estandarización, producto punto, softmax e índice (\texttt{neurofit.asm}, 70 instrucciones). La cámara, la interfaz y el entrenamiento usan lenguajes de alto nivel. \\ \hline
+¿Por qué no todo en ensamblador? & Acceder a la cámara, dibujar y entrenar modelos en ensamblador sería inviable; se aplicó donde aporta valor formativo y es una rutina numérica cerrada. \\ \hline
+¿Por qué usar x87 para la exponencial? & x86-64 no tiene una instrucción de exponencial. La x87 ofrece \texttt{F2XM1} y \texttt{FSCALE}, que con una reducción de rango la calculan con precisión de doble. \\ \hline
+¿Es más rápido que Python? & La rutina, sí (153 ns); desde Python domina el costo de \texttt{ctypes} (3.4 \textmu s). Se medió y se reporta con honestidad. \\ \hline
+¿Qué tan exacto es? & El 94.2\,\% reportado es sobre datos simulados y solo prueba que el sistema funciona. La validez real requiere el estudio con voluntarios. \\ \hline
+¿Se guarda mi cara? & No. El video se procesa en el navegador; al servidor solo llegan diez números. \\ \hline
+¿Es un diagnóstico médico? & No. Es una herramienta de apoyo a la prevención. \\ \hline
+¿Qué pasa si falla el ensamblador? & El servicio detecta que falta la biblioteca y usa scikit-learn; la pantalla indica qué motor se usó. \\ \hline
+¿Qué mejoraría con más tiempo? & Datos reales etiquetados, calibración de umbrales, autenticación y procesamiento por lotes. \\ \hline
+\end{tabular}
+\end{table}
+
+\clearpage
+% ============================================================
+\section{CONCLUSIONES.}
+% ============================================================
+
+\begin{enumerate}[leftmargin=*]
+\item Se desarrolló una plataforma funcional que mide diez indicadores de comportamiento (cinco oculares
+y cinco motores) en 70 segundos con una cámara web y una pantalla táctil, y los transforma en un índice de
+fatiga de 0 a 100 con tres niveles.
+\item El clasificador final se implementó en \textbf{ensamblador x86-64 con NASM}: una rutina de 70 instrucciones
+y 264~bytes que aplica SSE2 y la FPU x87, respeta la convención System~V y es reentrante. Su salida
+coincide con la referencia de NumPy con un error máximo de $6.1\times10^{-16}$ en las probabilidades,
+confirmando la equivalencia numérica.
+\item La integración con Python mediante \texttt{ctypes} muestra el patrón profesional de acelerar o
+encapsular rutinas críticas en código de bajo nivel. La medición mostró que, en esta aplicación,
+el costo del puente domina sobre el cálculo (unos 3.3~\textmu s frente a 0.15~\textmu s), por lo que el
+beneficio es formativo y no de velocidad.
+\item El diseño protege la privacidad: el video se procesa únicamente en el navegador y el servicio
+recibe solo diez números, sin imágenes ni datos personales obligatorios.
+\item El modelo de aprendizaje automático alcanzó 94.2\,\% de exactitud sobre datos \textbf{simulados}.
+Esta cifra valida el flujo completo, no la capacidad de detectar fatiga real; por transparencia, la
+interfaz y este informe lo advierten.
+\item La arquitectura por capas, las pruebas automatizadas (18 aprobadas), la documentación y el
+empaquetado con Docker permiten que otro equipo reproduzca, audite y extienda el proyecto.
+\item El proyecto cumple los objetivos específicos 1 a 5. El objetivo 6 se cumple en cuanto a la
+verificación automatizada y al protocolo propuesto; la validación con datos reales queda pendiente.
+\end{enumerate}
+
+\clearpage
+% ============================================================
+\section{RECOMENDACIONES Y TRABAJO FUTURO.}
+% ============================================================
+
+\begin{enumerate}[leftmargin=*]
+\item \textbf{Recolectar datos reales} siguiendo el protocolo de la Tabla~\ref{tab:protocolo}, con consentimiento
+informado, y reentrenar con \texttt{--real}. Es la tarea más importante para dar validez al sistema.
+\item \textbf{Calibrar los umbrales} oculares (Tabla~\ref{tab:umbrales}) con histogramas de las métricas
+reales y evaluar cámaras de mayor frecuencia de cuadros para medir mejor las sacadas.
+\item \textbf{Validar por persona:} separar los participantes entre entrenamiento y prueba y reportar
+intervalos de confianza.
+\item \textbf{Procesamiento por lotes} en el motor (arreglo de $N$ muestras en una llamada) para aprovechar
+la velocidad de la rutina y amortizar el costo de \texttt{ctypes}.
+\item \textbf{Ampliar el ensamblador:} portar a ensamblador el cálculo del EAR y de la velocidad de sacada, y
+generar una variante para Windows (formato \texttt{win64}) y para ARM64.
+\item \textbf{Seguridad:} agregar autenticación, HTTPS en el servicio y cifrado del historial antes de
+publicar el sistema.
+\item \textbf{Evaluar otros modelos} (por ejemplo, regresión ordinal, que respeta el orden de los tres niveles).
+\item \textbf{Accesibilidad:} agregar alternativas para personas con movilidad reducida o que usan gafas, y
+revisar el contraste y la navegación por teclado.
+\end{enumerate}

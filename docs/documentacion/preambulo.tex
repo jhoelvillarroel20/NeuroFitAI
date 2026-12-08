@@ -1,0 +1,243 @@
+\documentclass[12pt]{article}
+\usepackage[spanish,es-noquoting,es-tabla,es-nodecimaldot]{babel}
+\usepackage[utf8]{inputenc}
+\DeclareUnicodeCharacter{2248}{\ensuremath{\approx}}
+\usepackage{times}
+\usepackage{geometry}
+\geometry{letterpaper, margin=2.5cm}
+\usepackage{setspace}
+\onehalfspacing
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{positioning, shapes.geometric, arrows.meta, shapes, arrows,
+  calc, patterns, decorations.pathreplacing, decorations.pathmorphing,
+  shadows, backgrounds, fit, matrix}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{tocloft}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage{pdflscape}
+\usepackage{caption}
+\usepackage{fancyhdr}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{bm}
+\usepackage[table]{xcolor}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{microtype}
+\usepackage{mathptmx}
+\usepackage[scaled=.92]{helvet}
+\usepackage{courier}
+\usepackage{url}
+
+% Configuración de enlaces
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    citecolor=black,
+    urlcolor=blue,
+    pdfborder={0 0 0}
+}
+
+% --- ESTILO PARA CÓDIGO ENSAMBLADOR (NASM x86-64) ---
+\definecolor{asmblue}{rgb}{0.13, 0.29, 0.68}
+\definecolor{asmgreen}{rgb}{0.13, 0.50, 0.26}
+\definecolor{asmred}{rgb}{0.75, 0.10, 0.10}
+\definecolor{asmorange}{rgb}{0.78, 0.40, 0.0}
+\definecolor{asmpurple}{rgb}{0.45, 0.10, 0.65}
+\definecolor{backcolour}{rgb}{0.975, 0.975, 0.985}
+\definecolor{numcolor}{rgb}{0.65, 0.65, 0.65}
+\definecolor{framecolor}{rgb}{0.70, 0.70, 0.78}
+
+\lstdefinestyle{asmstyle}{
+    backgroundcolor=\color{backcolour},
+    commentstyle=\color{asmgreen}\itshape,
+    keywordstyle=\color{asmblue}\bfseries,
+    keywordstyle=[2]\color{asmorange}\bfseries,
+    keywordstyle=[3]\color{asmpurple}\bfseries,
+    stringstyle=\color{asmred},
+    basicstyle=\ttfamily\footnotesize,
+    numberstyle=\tiny\color{numcolor}\ttfamily,
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=8pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=2,
+    sensitive=true,
+    extendedchars=true,
+    frame=single,
+    framesep=5pt,
+    rulecolor=\color{framecolor},
+    xleftmargin=12pt,
+    xrightmargin=4pt,
+    literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+             {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1
+             {ñ}{{\~n}}1 {Ñ}{{\~N}}1 {³}{{\textsuperscript{3}}}1 {≈}{{$\approx$}}1,
+    comment=[l]{;},
+    morekeywords=[1]{section, global, extern, db, dw, dd, dq,
+      resb, resw, resd, resq, equ, times, align, bits, default},
+    morekeywords=[2]{mov, movd, movss, movsd, movzx, add, addss, sub, subss,
+      mul, mulss, div, divss, comiss, comisd, cmp, test, shr, shl, sar, sal,
+      and, andpd, or, xor, xorps, xorpd, not, neg, inc, dec, push, pop, lea,
+      call, ret, jmp, je, jne, jg, jge, jl, jle, ja, jae, jb, jbe, jz, jnz, jns, jp,
+      imul, cvtsi2ss, cvtss2sd, cvtsd2si, mulsd, maxsd, subsd, divsd, addsd,
+      fld, fld1, fldl2e, fmulp, frndint, fsub, fxch, f2xm1, faddp, fscale, fstp,
+      loop, nop, syscall, int, rdtsc},
+    morekeywords=[3]{rax, rbx, rcx, rdx, rsi, rdi, rsp, rbp,
+      eax, ebx, ecx, edx, esi, edi, esp, ebp, ax, al, cl, dl,
+      xmm0, xmm1, xmm2, xmm3, xmm4, xmm5, xmm6, xmm7, xmm8, xmm9,
+      r8, r9, r10, r11, r12, r13, r14, r15, r8d, r12d, r13d, r14d},
+    emphstyle=\color{asmpurple}\bfseries
+}
+\lstset{style=asmstyle}
+
+% Estilo para la consola (texto plano, sin resaltado de palabras clave)
+\lstdefinestyle{consolestyle}{
+    keywords={}, keywords=[2]{}, keywords=[3]{}, deletecomment=[l]{;},
+    backgroundcolor=\color{black},
+    basicstyle=\ttfamily\footnotesize\color{green!70!black},
+    breaklines=true,
+    frame=single,
+    framesep=5pt,
+    rulecolor=\color{framecolor},
+    captionpos=b,
+    xleftmargin=12pt,
+    xrightmargin=4pt,
+    literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+             {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1
+             {ñ}{{\~n}}1 {Ñ}{{\~N}}1 {³}{{\textsuperscript{3}}}1 {≈}{{$\approx$}}1
+}
+
+% Estilo para comandos de terminal (bash)
+\lstdefinestyle{bashstyle}{
+    keywords={}, keywords=[2]{}, keywords=[3]{}, deletecomment=[l]{;},
+    backgroundcolor=\color{backcolour},
+    basicstyle=\ttfamily\footnotesize,
+    commentstyle=\color{asmgreen}\itshape,
+    comment=[l]{\#},
+    breaklines=true, breakatwhitespace=false, keepspaces=true,
+    showstringspaces=false, columns=fullflexible,
+    frame=single, framesep=5pt, rulecolor=\color{framecolor},
+    xleftmargin=12pt, xrightmargin=4pt, captionpos=b,
+    numbers=none,
+    literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+             {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1
+             {ñ}{{\~n}}1 {Ñ}{{\~N}}1 {³}{{\textsuperscript{3}}}1 {≈}{{$\approx$}}1 {→}{{$\rightarrow$}}1
+}
+% Estilo para JavaScript y SQL
+\lstdefinestyle{jsstyle}{
+    style=bashstyle,
+    numbers=left, numberstyle=\tiny\color{numcolor}\ttfamily, numbersep=8pt,
+    comment=[l]{//},
+    morecomment=[l]{--},
+    keywordstyle=\color{asmblue}\bfseries,
+    stringstyle=\color{asmred},
+    morestring=[b]",
+    morekeywords={const, let, async, await, function, return, if, try, catch,
+      require, new, true, false, null, create, table, alter, enable, policy,
+      on, for, select, insert, using, to, primary, key, not, default,
+      generated, always, as, identity, index, exists, row, level, security}
+}
+
+
+% Estilo para Python (servicio de IA)
+\lstdefinestyle{pystyle}{
+    style=bashstyle,
+    numbers=left, numberstyle=\tiny\color{numcolor}\ttfamily, numbersep=8pt,
+    comment=[l]{\#},
+    keywordstyle=\color{asmblue}\bfseries,
+    stringstyle=\color{asmred},
+    morestring=[b]",
+    morestring=[b]',
+    morekeywords={def, return, import, from, as, if, elif, else, for, in, while, with, class, try, except,
+      raise, lambda, yield, True, False, None, and, or, not, is, global, assert, async, await}
+}
+
+% Lista de referencias en formato APA 7: sangría francesa de 1.27 cm y orden alfabético
+\newenvironment{referencias}{%
+  \begin{list}{}{\setlength{\leftmargin}{1.27cm}\setlength{\itemindent}{-1.27cm}%
+  \setlength{\labelwidth}{0pt}\setlength{\labelsep}{0pt}\setlength{\itemsep}{0.55em}\setlength{\parsep}{0pt}\raggedright}%
+}{\end{list}}
+
+% Numeración de páginas roman para índices
+\pagenumbering{roman}
+\setcounter{page}{1}
+
+% Encabezados y pies
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize PROYECTO N.º 43 -- FICCT-UAGRM}
+\fancyhead[R]{\footnotesize NEUROFIT AI}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\setlength{\headheight}{15pt}
+
+% Formato de secciones
+\renewcommand{\thesection}{\arabic{section}}
+\renewcommand{\thesubsection}{\arabic{section}.\arabic{subsection}}
+\renewcommand{\thesubsubsection}{\thesubsection.\arabic{subsubsection}}
+\renewcommand{\cftsecaftersnum}{.}
+\renewcommand{\cftsubsecaftersnum}{.}
+\renewcommand{\cftsubsubsecaftersnum}{.}
+
+\titleformat{\section}[block]{\normalfont\bfseries}{\thesection.}{1em}{}
+\titlespacing*{\section}{0pt}{3.5ex plus 1ex minus .2ex}{2.3ex plus .2ex}
+\titleformat{\subsection}[block]{\normalfont\bfseries}{\thesubsection.}{1em}{}
+\titlespacing*{\subsection}{0pt}{3.25ex plus 1ex minus .2ex}{1.5ex plus .2ex}
+\titleformat{\subsubsection}[block]{\normalfont\bfseries}{\thesubsubsection.}{1em}{}
+\titlespacing*{\subsubsection}{0pt}{2.5ex plus 1ex minus .2ex}{1.2ex plus .2ex}
+
+% Página nueva solo antes de secciones principales
+\let\oldsection\section
+\renewcommand{\section}{\clearpage\oldsection}
+
+% Estilo plain
+\fancypagestyle{plain}{%
+    \fancyhf{}%
+    \fancyhead[L]{\footnotesize PROYECTO N.º 43 -- FICCT-UAGRM}%
+    \fancyhead[R]{\footnotesize NEUROFIT AI}%
+    \fancyfoot[C]{\thepage}%
+    \renewcommand{\headrulewidth}{0.4pt}%
+    \renewcommand{\footrulewidth}{0.4pt}%
+}
+
+% Estilos tikz
+\tikzset{
+  nodo/.style={rectangle, rounded corners=6pt, draw=#1!60!black, fill=#1!12,
+    thick, align=center, font=\small, inner sep=6pt,
+    execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000}},
+  nodo/.default=blue,
+  flecha/.style={-{Stealth[length=2.6mm]}, thick, draw=black!75},
+  etiqueta/.style={font=\footnotesize\itshape, text=black!70},
+}
+
+% Renombrar Lista de Listings
+\renewcommand{\lstlistlistingname}{Lista de Códigos}
+\renewcommand{\lstlistingname}{Código}
+
+% Ajustes de índices
+\renewcommand{\cftsecfont}{\normalfont}
+\renewcommand{\cftsubsecfont}{\normalfont}
+\renewcommand{\cftsubsubsecfont}{\normalfont}
+\setlength{\cftbeforetoctitleskip}{0pt}
+\setlength{\cftaftertoctitleskip}{10pt}
+
+% Colores IEEE 754
+\definecolor{sgn}{RGB}{30,90,200}
+\definecolor{expo}{RGB}{200,40,40}
+\definecolor{mant}{RGB}{30,140,60}
+
+% Bloque de código que no se corta entre páginas
+\newenvironment{bloque}{\par\medskip\noindent\begin{minipage}{\linewidth}}{\end{minipage}\par\medskip}

@@ -1,0 +1,25 @@
+$ cd servicio && pytest -v
+tests/test_api.py::test_salud PASSED                                     [ 10%]
+tests/test_api.py::test_predice_niveles_extremos PASSED                  [ 20%]
+tests/test_api.py::test_rechaza_fuera_de_rango PASSED                    [ 30%]
+tests/test_api.py::test_historial_y_etiqueta PASSED                      [ 40%]
+tests/test_api.py::test_etiqueta_exige_el_token_correcto PASSED          [ 50%]
+tests/test_api.py::test_historial_protegido_con_pin PASSED               [ 60%]
+tests/test_api.py::test_peso_tactil_por_defecto_es_04 PASSED             [ 70%]
+tests/test_api.py::test_motor_traza_coincide_con_el_ensamblador PASSED   [ 80%]
+tests/test_motor_asm.py::test_asm_igual_que_numpy PASSED                 [ 90%]
+tests/test_motor_asm.py::test_valores_extremos_no_desbordan PASSED       [100%]
+======================== 10 passed, 1 warning in 1.90s =========================
+
+$ cd web && npm test
+ok 1 - calibración devuelve el EAR abierto
+ok 2 - parpadeos y PERCLOS de una señal sintética
+ok 3 - sin rostro la fracción válida es 0
+ok 4 - medirCuadro con un ojo sintético
+ok 5 - mapa de calor lleva el iris hacia la posición del punto guía
+ok 6 - reacción: promedio y tasa de errores
+ok 7 - trazo: círculo perfecto = poca desviación y poco jerk
+ok 8 - trazo: temblor aumenta el jerk
+# tests 8
+# pass 8
+# fail 0

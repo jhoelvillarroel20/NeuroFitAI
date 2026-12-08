@@ -1,0 +1,461 @@
+﻿=====================================================================
+ NEUROFIT AI  -  GUION PARA LA FERIA DE INVESTIGACIÓN
+ Proyecto N.º 43 · Programación Ensamblador · FICCT / UAGRM
+ Tutor: MSc. Ing. Valentín Guzmán Flores
+=====================================================================
+
+ Este guion es para una feria de INVESTIGACIÓN: el jurado y el público
+ quieren saber qué problema resuelven, qué preguntaron, cómo lo midieron,
+ qué encontraron y qué NO saben todavía. La programación es el medio, no
+ el centro. Habla de ideas primero y de código solo cuando te lo pidan.
+
+ ÍNDICE
+   1. La idea en una frase (30 segundos)
+   2. Pregunta de investigación e hipótesis
+   3. Por qué importa
+   4. Cómo lo hicimos (método, en lenguaje simple)
+   5. Por qué elegimos el lenguaje ensamblador
+   6. Qué hace el ensamblador en el proyecto
+   7. En qué nos ayuda la página web
+   8. Qué tenemos y qué NO hemos probado (resultados honestos)
+   9. Ética y privacidad
+  10. Conclusiones, aportes y trabajo futuro
+  11. Guion cronometrado: versiones de 3, 5 y 10 minutos
+  12. Demostración en vivo (paso a paso)
+  13. Preguntas difíciles del jurado y respuestas
+  14. Frases que SÍ puedes decir y frases que NO
+  15. Reparto de la exposición
+  16. Estructura sugerida del cartel
+  17. Lista de verificación del día de la feria
+
+
+---------------------------------------------------------------------
+ 1. LA IDEA EN UNA FRASE
+---------------------------------------------------------------------
+  "NeuroFit AI mide en poco más de un minuto, con la cámara y la pantalla
+  táctil de cualquier equipo, qué tan cansada o estresada está una
+  persona; y la decisión final la toma un programa escrito en lenguaje
+  ensamblador, para que podamos ver exactamente qué hace el procesador."
+
+  Versión ultracorta (15 s): "Medimos el cansancio mental con la cámara y
+  los dedos, sin equipos caros y sin que el video salga de tu equipo."
+
+
+---------------------------------------------------------------------
+ 2. PREGUNTA DE INVESTIGACIÓN E HIPÓTESIS
+---------------------------------------------------------------------
+  PREGUNTA:
+   ¿Es posible estimar, con una cámara web y una pantalla táctil
+   comunes, un índice objetivo de fatiga cognitiva y estrés, calculando
+   la clasificación final en ensamblador x86-64 y sin que el video del
+   rostro salga del dispositivo?
+
+  HIPÓTESIS (dos partes):
+   1) Diez indicadores combinados (5 de los ojos y 5 de la mano) separan
+      los tres niveles mejor que cualquiera por separado.
+         -> Se confirma SOLO con datos reales. Estamos en esa etapa.
+   2) El motor en ensamblador da los mismos resultados que una
+      implementación de referencia, con error del orden del redondeo.
+         -> Confirmada: error máximo 6.1 x 10^-16 en 10 000 casos.
+
+
+---------------------------------------------------------------------
+ 3. POR QUÉ IMPORTA
+---------------------------------------------------------------------
+  - La fatiga y el estrés bajan la atención y suben los errores: al
+    estudiar, al conducir, al operar maquinaria, en turnos largos.
+  - Hoy se evalúa con cuestionarios (subjetivos: justo cuando estás
+    cansado te cuesta reconocerlo) o con equipos de laboratorio (caros).
+  - Casi todos tenemos una cámara y una pantalla táctil.
+  - Queremos una herramienta ABIERTA, TRANSPARENTE y que RESPETE LA
+    PRIVACIDAD, a bajo costo, que sirva de apoyo a la prevención.
+
+
+---------------------------------------------------------------------
+ 4. CÓMO LO HICIMOS (MÉTODO, EN LENGUAJE SIMPLE)
+---------------------------------------------------------------------
+  IDEA CLAVE: el cansancio se nota en el comportamiento.
+
+  LOS OJOS (con la cámara, 30 segundos siguiendo un punto):
+   - Parpadeo: cuántas veces y cuánto dura cada uno. Con sueño, el
+     párpado tarda más en abrirse.
+   - PERCLOS: el porcentaje del tiempo que el ojo está casi cerrado. Es un
+     indicador clásico de somnolencia (Dinges y Grace, 1998).
+   - Sacadas: la velocidad de los "saltos" de la mirada. Con fatiga baja.
+   - Estabilidad de la mirada: qué tanto tiembla al mirar un punto fijo.
+   Cómo se mide el ojo: la cámara encuentra 478 puntos de la cara; con 6
+   puntos de cada ojo calculamos qué tan abierto está (EAR, Soukupová y
+   Čech, 2016).
+
+  LA MANO (con la pantalla, 30 segundos):
+   - Reacción: tocar círculos que aparecen al azar. Mide el tiempo, los
+     lapsos y los errores (prueba de vigilancia psicomotora).
+   - Trazo: seguir un círculo con el dedo. Mide qué tanto te desvías y qué
+     tan suave es el movimiento ("jerk").
+
+  LA INTELIGENCIA ARTIFICIAL:
+   - Los 10 números entran a un modelo que da la probabilidad de 3 niveles:
+     Óptimo, Estrés moderado, Fatiga severa, y un índice de 0 a 100.
+   - Modelo: regresión logística (suma ponderada de las 10 medidas + una
+     función que la convierte en probabilidades, llamada softmax). Es
+     simple, explicable y se puede programar en ensamblador.
+   - También entrenamos un Random Forest para comparar.
+
+  CÓMO LO VERIFICAMOS:
+   - 18 pruebas automáticas (medición, servicio y ensamblador).
+   - Comparamos el ensamblador contra una referencia en 10 000 casos.
+   - Probamos las pruebas táctiles en un navegador real.
+   - Falta: validar con personas reales (en curso).
+
+
+---------------------------------------------------------------------
+ 5. POR QUÉ ELEGIMOS EL LENGUAJE ENSAMBLADOR
+---------------------------------------------------------------------
+  RESPUESTA HONESTA (úsala tal cual):
+   "Es el proyecto de la materia Programación Ensamblador. Quisimos
+   demostrar que el ensamblador no es un lenguaje del pasado: con 70
+   instrucciones se puede ejecutar la parte final de un sistema de
+   inteligencia artificial. Y como en ensamblador no hay nada oculto, nos
+   permite explicar exactamente cómo el procesador convierte 10 medidas
+   en una probabilidad."
+
+  RAZONES QUE PUEDES DAR:
+   1) Académica: aplicar registros, memoria, pila, aritmética de punto
+      flotante, la unidad x87 y la convención de llamadas.
+   2) Transparencia: se ve cada operación; no hay "caja negra".
+   3) Tamaño: 264 bytes de código; reentrante (varias llamadas a la vez).
+   4) Patrón profesional: así se acelera o encapsula una rutina crítica
+      dentro de un programa en un lenguaje de alto nivel.
+
+  LO QUE NO DEBES DECIR:
+   - "Elegimos ensamblador porque es más rápido." En esta aplicación NO
+     lo es de forma notable: la rutina tarda 153 nanosegundos, pero desde
+     Python el costo de llamarla es unos 3.4 microsegundos, similar a
+     hacerlo todo en Python. Lo medimos y lo reportamos. Se vuelve ventaja
+     si se procesan muchas muestras en un solo llamado.
+
+  ANALOGÍA PARA EL PÚBLICO:
+   "Programar en un lenguaje normal es dar una orden a un chofer. En
+   ensamblador es manejar tú mismo el auto: ves cada cambio, cada pedal."
+
+
+---------------------------------------------------------------------
+ 6. QUÉ HACE EL ENSAMBLADOR EN EL PROYECTO
+---------------------------------------------------------------------
+  Es el "cerebro final". La página mide 10 números; el servicio los
+  entrega a la rutina escrita en ensamblador (neurofit.asm) y esta:
+   1) Estandariza cada medida (resta la media y divide por la desviación)
+      para que todas pesen en la misma escala.
+   2) Calcula 3 puntajes (uno por nivel): multiplica cada medida por su
+      peso y suma. Son 30 multiplicaciones y 30 sumas.
+   3) Convierte puntajes en probabilidades con softmax. Para eso necesita
+      la exponencial (e^x). El procesador no trae una instrucción directa;
+      se calcula con la unidad de punto flotante x87, usando la identidad
+      e^x = 2^(x·log2 e) y las instrucciones F2XM1 y FSCALE.
+   4) Calcula el índice 0-100 = 100·(0.5·p(Estrés) + p(Fatiga)).
+  Y devuelve las probabilidades y el índice a Python.
+
+  DATOS CLAVE PARA TENER MEMORIZADOS:
+   - 70 instrucciones, 264 bytes de código (+16 bytes de constantes).
+   - Usa registros SSE2 (xmm0-xmm3) y la pila de la FPU x87.
+   - Error máximo frente a NumPy: 6.1 x 10^-16 (unas 3 veces la épsilon
+     de máquina de la doble precisión).
+   - 153 ns por llamada desde C; 3.4 µs desde Python por el costo del
+     puente.
+   - Se enlaza como biblioteca compartida (.so) y se llama con ctypes.
+   - Si no está disponible (Windows sin WSL), el sistema usa Python y lo
+     indica en pantalla.
+
+  PRUEBA DE ESCRITORIO (si te piden un ejemplo):
+   Persona con fatiga alta: puntajes -6.87, 1.66 y 5.21 -> probabilidades
+   0.0005 %, 2.8 % y 97.2 % -> índice 98.6 -> "Fatiga severa".
+
+
+---------------------------------------------------------------------
+ 7. EN QUÉ NOS AYUDA LA PÁGINA WEB
+---------------------------------------------------------------------
+  - Acceso universal: se usa en cualquier computadora o celular con
+    navegador, sin instalar nada. Eso baja las barreras.
+  - Cámara y pantalla táctil ya incluidas en el equipo del usuario.
+  - Privacidad: la cámara se procesa en el propio navegador; solo viajan
+    10 números, nunca el video.
+  - Experiencia guiada: instrucciones, cuenta regresiva y control de
+    calidad (si no se ve tu cara, pide repetir).
+  - Pantalla "Motor ASM": muestra paso a paso cómo el ensamblador llega
+    al resultado, con las líneas del código resaltadas. Es la mejor forma
+    de explicar el ensamblador a un público no técnico.
+  - Resultados comprensibles: medidor 0-100, nivel, recomendaciones,
+    mapa de calor de la mirada y un informe en PDF de una hoja.
+  - Recolección de datos de investigación: guarda el historial y permite
+    que cada voluntario indique cómo se siente realmente; con eso se
+    reentrena el modelo (es la herramienta de estudio del proyecto).
+  - Transparencia: la pantalla "Proyecto" muestra cómo funciona, el
+    modelo y qué métricas pesan más.
+
+
+---------------------------------------------------------------------
+ 8. QUÉ TENEMOS Y QUÉ NO HEMOS PROBADO (RESULTADOS HONESTOS)
+---------------------------------------------------------------------
+  YA DEMOSTRADO:
+   - El sistema funciona de principio a fin (medir, enviar, clasificar,
+     mostrar, guardar).
+   - El ensamblador coincide con la referencia (6.1 x 10^-16).
+   - 18 de 18 pruebas automáticas aprobadas.
+
+  CON DATOS SIMULADOS (aclarar siempre):
+   - El modelo se entrenó con datos generados a partir de valores de la
+     literatura. Dio 94.2 % de exactitud, pero eso solo prueba que el
+     sistema funciona; NO prueba que detecte fatiga real, porque se
+     evalúa con el mismo generador que lo entrenó.
+
+  POR VERIFICAR ANTES DE LA FERIA:
+   - El uso en celular con el túnel HTTPS y tu cámara real: pruébalo tú y
+     solo menciónalo en la demostración si te funcionó.
+
+  EN CURSO:
+   - Piloto con voluntarios reales para calibrar umbrales y validar.
+     Informa cuántas personas llevan y qué has encontrado (aunque sea
+     parcial): "Con N personas observamos que ...".
+
+  LIMITACIONES (dilas tú antes de que pregunten; da seriedad):
+   - Pocas personas por ahora; la variación entre individuos es grande.
+   - Cámaras de 30 cuadros/s subestiman la velocidad de las sacadas.
+   - Luz, gafas, cámara y ángulo cambian la medición.
+   - La "verdad" de cada etiqueta es lo que la persona dice sentir.
+   - No es un dispositivo médico.
+   - En laptop, las pruebas táctiles se hacen con trackpad y son menos
+     precisas: por eso se ponderan al 40 % (PESO_TACTIL = 0.4). Es un
+     ajuste manual; la solución de fondo es recolectar datos reales con el
+     mismo dispositivo.
+
+
+---------------------------------------------------------------------
+ 9. ÉTICA Y PRIVACIDAD
+---------------------------------------------------------------------
+  - Consentimiento informado y voluntario; se puede abandonar.
+  - Solo mayores de edad.
+  - No se guardan imágenes ni video; no se piden nombres reales (alias
+    o códigos).
+  - Los datos se guardan localmente y el historial puede protegerse con
+    un PIN.
+  - Mensaje claro: es una ayuda para la prevención, no un diagnóstico,
+    y los resultados no deben usarse para sancionar a nadie (por ejemplo
+    en un trabajo).
+
+
+---------------------------------------------------------------------
+ 10. CONCLUSIONES, APORTES Y TRABAJO FUTURO
+---------------------------------------------------------------------
+  CONCLUSIONES:
+   1) Construimos una plataforma que mide 10 indicadores en poco más de
+      un minuto con hardware común.
+   2) Programamos en ensamblador x86-64 el clasificador y verificamos que
+      es numéricamente equivalente a la referencia.
+   3) Diseñamos el sistema para proteger la privacidad.
+   4) Falta la validación con datos reales: es el siguiente paso.
+
+  APORTES:
+   - Herramienta abierta y explicable, con el código completo.
+   - Un ejemplo claro de cómo unir IA y programación de bajo nivel.
+   - Un protocolo para recolectar datos reales y calibrar el sistema.
+
+  TRABAJO FUTURO:
+   - Más voluntarios y validación por persona.
+   - Calibrar umbrales y probar cámaras con más cuadros por segundo.
+   - Procesar muchas muestras por lote en el ensamblador (ahí sí hay
+     ganancia de velocidad).
+   - Autenticación y alojamiento seguro.
+   - Versión del motor para Windows y ARM.
+
+
+---------------------------------------------------------------------
+ 11. GUION CRONOMETRADO
+---------------------------------------------------------------------
+  --- VERSIÓN DE 3 MINUTOS ---
+   0:00  Gancho: "¿Cuántos de ustedes se sienten cansados ahora? ¿Y cómo
+         lo saben?" -> el problema: se mide de forma subjetiva.
+   0:30  La idea: ojos y manos cambian con el cansancio; lo medimos con
+         cámara y pantalla, sin equipo caro.
+   1:00  Demo rápida: una persona hace la prueba (versión corta) o se
+         muestra un resultado ya hecho.
+   2:00  El ensamblador: "la decisión final la toma un programa de 70
+         instrucciones" + por qué.
+   2:30  Honestidad: datos simulados, estamos validando con personas.
+   2:50  Cierre y agradecimiento.
+
+  --- VERSIÓN DE 5 MINUTOS ---
+   0:00  Problema y gancho (45 s)
+   0:45  Pregunta de investigación e hipótesis (30 s)
+   1:15  Método: 10 indicadores, ojos y manos (60 s)
+   2:15  Demostración en vivo con voluntario (90 s) - ver sección 12
+   3:45  Ensamblador: qué hace y por qué (60 s)
+   4:45  Resultados honestos, limitaciones, ética y cierre (30 s)
+
+  --- VERSIÓN DE 10 MINUTOS ---
+   0:00  Problema y relevancia (1:30)
+   1:30  Pregunta, hipótesis y antecedentes (1:00)
+   2:30  Método: indicadores, pruebas, modelo (2:00)
+   4:30  Demostración en vivo (2:00)
+   6:30  El ensamblador: explicación y ejemplo numérico (1:30)
+   8:00  Resultados, limitaciones y ética (1:00)
+   9:00  Conclusiones, aportes, trabajo futuro (1:00)
+
+
+---------------------------------------------------------------------
+ 12. DEMOSTRACIÓN EN VIVO (PASO A PASO)
+---------------------------------------------------------------------
+  ANTES: servicio y web encendidos, cámara probada, luz de frente.
+  1) Abre la pantalla de inicio: "mide tu fatiga en un minuto".
+  2) Invita a un voluntario del público. Alias: "visita" (no nombres).
+  3) "Activar cámara": explica "el video se queda en esta computadora".
+  4) Calibración (4 s): "medimos cómo es tu ojo abierto".
+  5) Punto amarillo (30 s): "mientras sigues el punto medimos parpadeos
+     y movimientos de los ojos". Señala el recuadro con puntos verdes
+     sobre los ojos.
+  6) Reacción y trazo (30 s): "ahora tus manos".
+  7) Resultado: explica el medidor, el nivel y 2 o 3 métricas. Lee el
+     aviso de "datos simulados" en voz alta: genera confianza.
+  8) Mapa de calor: "esto es dónde miraste".
+  9) Muestra arriba "Motor: Ensamblador x86-64 (NASM)".
+ 10) Pantalla "Motor ASM": elige la etapa 4 (exponencial) y señala las
+     líneas resaltadas del código; muestra el recuadro verde (el
+     resultado del ensamblador coincide con el cálculo, ≈10^-16).
+ 11) (Opcional) En la terminal: objdump -d -M intel motor/neurofit.o.
+ 12) Pantalla "Proyecto": arquitectura, modelo y métricas.
+  SI FALLA LA CÁMARA: muestra un resultado ya guardado, el PDF de una
+  hoja y el video grabado de respaldo.
+
+
+---------------------------------------------------------------------
+ 13. PREGUNTAS DIFÍCILES DEL JURADO Y RESPUESTAS
+---------------------------------------------------------------------
+  P: ¿Esto diagnostica fatiga?
+  R: No. Es una herramienta de apoyo a la prevención. No es un
+     dispositivo médico ni sustituye una evaluación profesional.
+
+  P: ¿Qué tan preciso es?
+  R: Con datos simulados dio 94.2 %, pero eso solo valida que el sistema
+     funciona. La precisión real la estamos estudiando con voluntarios y
+     la informaremos con su tamaño de muestra y limitaciones.
+
+  P: ¿Por qué ensamblador si es más difícil y no más rápido?
+  R: Por el objetivo de la materia y por transparencia: queríamos ver
+     cada operación de un sistema de IA. Medimos que no acelera esta
+     aplicación (el puente con Python domina el tiempo) y lo reportamos;
+     la ventaja aparecería procesando lotes.
+
+  P: ¿Cómo saben que el ensamblador está bien?
+  R: Lo comparamos con una implementación de referencia en NumPy con
+     10 000 casos: error máximo 6.1 x 10^-16, el orden del redondeo.
+     Además hay pruebas automáticas y una prueba de escritorio a mano.
+
+  P: ¿Cuántas personas probaron?
+  R: (Di el número real.) Estamos en un piloto; por eso presentamos el
+     sistema y el método, y no conclusiones definitivas.
+
+  P: ¿Cómo evitan que sean datos inventados?
+  R: El modelo actual se entrenó con datos simulados y lo decimos en la
+     pantalla. Para datos reales tenemos un protocolo con consentimiento,
+     alias, etiqueta subjetiva (escala KSS) y validación separando
+     personas.
+
+  P: ¿Qué diferencia hay con otras aplicaciones?
+  R: Usa dos fuentes (ojos y manos), no solo una; es abierta y explicable
+     (se ve qué métrica pesa); el video no sale del dispositivo; y el
+     clasificador está implementado en bajo nivel con fines formativos.
+
+  P: ¿Qué pasa con la privacidad de la cara?
+  R: El video se procesa en el navegador. Al servidor llegan 10 números.
+     No se guardan imágenes ni nombres reales.
+
+  P: ¿Funciona con gafas, otra piel, poca luz?
+  R: Puede cambiar la detección. Por eso hay control de calidad (si no se
+     ve el rostro, pide repetir) y es parte de las limitaciones y de las
+     pruebas con voluntarios variados. No hemos hecho un estudio de
+     sesgos todavía.
+
+  P: ¿Qué es PERCLOS / EAR / softmax?
+  R: PERCLOS: porcentaje del tiempo con el ojo casi cerrado. EAR: cociente
+     entre la altura y el ancho del ojo. Softmax: función que convierte
+     puntajes en probabilidades que suman 100 %.
+
+  P: ¿Quién lo usaría?
+  R: Estudiantes antes de un examen, conductores, personal en turnos,
+     como alerta temprana para descansar. Siempre como ayuda, no como
+     evaluación obligatoria.
+
+  P: ¿Cuánto cuesta?
+  R: Corre con una computadora y una cámara comunes; el software es
+     abierto. El costo es el equipo que ya se tiene.
+
+  P: ¿Qué sigue?
+  R: Más voluntarios, calibrar umbrales, validar por persona y proteger y
+     alojar el sistema de forma segura.
+
+
+---------------------------------------------------------------------
+ 14. FRASES QUE SÍ Y FRASES QUE NO
+---------------------------------------------------------------------
+  SÍ PUEDES DECIR:
+   - "El prototipo funciona de principio a fin."
+   - "El ensamblador reproduce la referencia con error de 10^-16."
+   - "Con datos simulados el modelo alcanzó 94 %, y estamos validando con
+     personas reales."
+   - "Es una herramienta de apoyo a la prevención."
+   - "El video no sale del dispositivo."
+
+  NO DIGAS:
+   - "Detecta la fatiga con 94 % de precisión." (es un dato simulado)
+   - "Diagnostica / evalúa tu salud."
+   - "Es más rápido porque está en ensamblador."
+   - "Funciona para todas las personas."
+   - "Lo validó la ciencia." (aún falta nuestra validación)
+
+
+---------------------------------------------------------------------
+ 15. REPARTO DE LA EXPOSICIÓN (según los roles del equipo)
+---------------------------------------------------------------------
+  - Patricia Rodriguez (Documentación y Calidad): problema, pregunta,
+    método y limitaciones; entrega el informe y el cartel.
+  - Jhoel Villarroel (Frontend e Interfaz): demostración de la web y el
+    resultado.
+  - Gustavo Torrico (Backend y Lógica): el ensamblador y el modelo.
+  - Pablo Osorio (Infraestructura y Redes): el túnel, el celular, la
+    privacidad y el despliegue.
+  - Juan David Chiri (Control de Versiones): GitHub, pruebas
+    automáticas, recolección de datos y cierre.
+  Todos deben poder explicar la idea completa en 30 segundos.
+
+
+---------------------------------------------------------------------
+ 16. ESTRUCTURA SUGERIDA DEL CARTEL
+---------------------------------------------------------------------
+  TÍTULO: NeuroFit AI: evaluación de fatiga cognitiva y estrés con visión
+          por computadora, dinámica táctil y un motor en ensamblador.
+  Columna 1: Problema y pregunta de investigación + hipótesis.
+  Columna 2: Método (10 indicadores, ojos y manos, diagrama de
+             arquitectura).
+  Columna 3: El motor en ensamblador (diagrama de flujo, 70 instrucciones,
+             error 6.1 x 10^-16, 153 ns).
+  Columna 4: Resultados honestos (simulados vs reales), limitaciones.
+  Pie: ética y privacidad, conclusiones, trabajo futuro, integrantes y
+       código QR del repositorio (si lo publican).
+  Usa las capturas del informe y 1 imagen del resultado. Letra grande.
+
+
+---------------------------------------------------------------------
+ 17. LISTA DE VERIFICACIÓN DEL DÍA DE LA FERIA
+---------------------------------------------------------------------
+  [ ] Un día antes: ejecutar todo con internet para descargar el modelo
+      de visión y guardarlo localmente.
+  [ ] npm run build y npm start (más fluido que npm run dev).
+  [ ] curl localhost:8000/salud  ->  motor_asm: true
+  [ ] Cámara probada en el lugar, luz de frente, sin ventana a la espalda.
+  [ ] PDF del informe y de un resultado de ejemplo impresos o en el
+      celular.
+  [ ] Video de respaldo de la demostración.
+  [ ] Cargador, mouse y, si hay celular, el túnel probado.
+  [ ] ADMIN_PIN activado si usan el túnel.
+  [ ] Cada persona sabe su parte y los números clave (70 instrucciones,
+      264 bytes, 6.1x10^-16, 153 ns, 94.2 % simulado, 18 pruebas).
+=====================================================================

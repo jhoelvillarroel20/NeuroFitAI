@@ -1,0 +1,81 @@
+0000000000000000 <nf_clasificar>:
+   0:  53                     push   rbx
+   1:  48 81 ec 80 00 00 00   sub    rsp,0x80
+   8:  31 c0                  xor    eax,eax
+
+000000000000000a <nf_clasificar.estandarizar>:
+   a:  f2 0f 10 04 c7         movsd  xmm0,QWORD PTR [rdi+rax*8]
+   f:  f2 0f 5c 04 c6         subsd  xmm0,QWORD PTR [rsi+rax*8]
+  14:  f2 0f 5e 04 c2         divsd  xmm0,QWORD PTR [rdx+rax*8]
+  19:  f2 0f 11 04 c4         movsd  QWORD PTR [rsp+rax*8],xmm0
+  1e:  48 ff c0               inc    rax
+  21:  48 83 f8 0a            cmp    rax,0xa
+  25:  72 e3                  jb     a <nf_clasificar.estandarizar>
+  27:  31 db                  xor    ebx,ebx
+
+0000000000000029 <nf_clasificar.clase>:
+  29:  f2 41 0f 10 04 d8      movsd  xmm0,QWORD PTR [r8+rbx*8]
+  2f:  4c 8d 14 9b            lea    r10,[rbx+rbx*4]
+  33:  4d 01 d2               add    r10,r10
+  36:  31 c0                  xor    eax,eax
+
+0000000000000038 <nf_clasificar.producto_punto>:
+  38:  4d 8d 1c 02            lea    r11,[r10+rax*1]
+  3c:  f2 42 0f 10 0c d9      movsd  xmm1,QWORD PTR [rcx+r11*8]
+  42:  f2 0f 59 0c c4         mulsd  xmm1,QWORD PTR [rsp+rax*8]
+  47:  f2 0f 58 c1            addsd  xmm0,xmm1
+  4b:  48 ff c0               inc    rax
+  4e:  48 83 f8 0a            cmp    rax,0xa
+  52:  72 e4                  jb     38 <nf_clasificar.producto_punto>
+  54:  f2 0f 11 44 dc 50      movsd  QWORD PTR [rsp+rbx*8+0x50],xmm0
+  5a:  48 ff c3               inc    rbx
+  5d:  48 83 fb 03            cmp    rbx,0x3
+  61:  72 c6                  jb     29 <nf_clasificar.clase>
+  63:  f2 0f 10 54 24 50      movsd  xmm2,QWORD PTR [rsp+0x50]
+  69:  f2 0f 5f 54 24 58      maxsd  xmm2,QWORD PTR [rsp+0x58]
+  6f:  f2 0f 5f 54 24 60      maxsd  xmm2,QWORD PTR [rsp+0x60]
+  75:  66 0f 57 db            xorpd  xmm3,xmm3
+  79:  31 db                  xor    ebx,ebx
+
+000000000000007b <nf_clasificar.exponencial>:
+  7b:  f2 0f 10 44 dc 50      movsd  xmm0,QWORD PTR [rsp+rbx*8+0x50]
+  81:  f2 0f 5c c2            subsd  xmm0,xmm2
+  85:  f2 0f 11 44 24 70      movsd  QWORD PTR [rsp+0x70],xmm0
+  8b:  dd 44 24 70            fld    QWORD PTR [rsp+0x70]
+  8f:  d9 ea                  fldl2e
+  91:  de c9                  fmulp  st(1),st
+  93:  d9 c0                  fld    st(0)
+  95:  d9 fc                  frndint
+  97:  dc e9                  fsub   st(1),st
+  99:  d9 c9                  fxch   st(1)
+  9b:  d9 f0                  f2xm1
+  9d:  d9 e8                  fld1
+  9f:  de c1                  faddp  st(1),st
+  a1:  d9 fd                  fscale
+  a3:  dd d9                  fstp   st(1)
+  a5:  dd 5c 24 70            fstp   QWORD PTR [rsp+0x70]
+  a9:  f2 0f 10 44 24 70      movsd  xmm0,QWORD PTR [rsp+0x70]
+  af:  f2 0f 11 44 dc 50      movsd  QWORD PTR [rsp+rbx*8+0x50],xmm0
+  b5:  f2 0f 58 d8            addsd  xmm3,xmm0
+  b9:  48 ff c3               inc    rbx
+  bc:  48 83 fb 03            cmp    rbx,0x3
+  c0:  72 b9                  jb     7b <nf_clasificar.exponencial>
+  c2:  31 db                  xor    ebx,ebx
+
+00000000000000c4 <nf_clasificar.normalizar>:
+  c4:  f2 0f 10 44 dc 50      movsd  xmm0,QWORD PTR [rsp+rbx*8+0x50]
+  ca:  f2 0f 5e c3            divsd  xmm0,xmm3
+  ce:  f2 41 0f 11 04 d9      movsd  QWORD PTR [r9+rbx*8],xmm0
+  d4:  48 ff c3               inc    rbx
+  d7:  48 83 fb 03            cmp    rbx,0x3
+  db:  72 e7                  jb     c4 <nf_clasificar.normalizar>
+  dd:  f2 41 0f 10 41 08      movsd  xmm0,QWORD PTR [r9+0x8]
+  e3:  f2 0f 59 05 00 00 00   mulsd  xmm0,QWORD PTR [rip+0x0]        # eb <nf_clasificar.normalizar+0x27>
+  ea:  00 
+  eb:  f2 41 0f 58 41 10      addsd  xmm0,QWORD PTR [r9+0x10]
+  f1:  f2 0f 59 05 00 00 00   mulsd  xmm0,QWORD PTR [rip+0x0]        # f9 <nf_clasificar.normalizar+0x35>
+  f8:  00 
+  f9:  f2 41 0f 11 41 18      movsd  QWORD PTR [r9+0x18],xmm0
+  ff:  48 81 c4 80 00 00 00   add    rsp,0x80
+ 106:  5b                     pop    rbx
+ 107:  c3                     ret

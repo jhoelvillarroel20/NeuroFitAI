@@ -1,0 +1,11 @@
+# Levanta todo con:  docker compose up --build
+# Web: http://localhost:3000   API: http://localhost:8000/docs
+services:
+  servicio:
+    build: ./servicio
+    ports: ["8000:8000"]
+    volumes: ["./servicio/datos:/srv/datos"]
+  web:
+    build: ./web
+    ports: ["3000:3000"]
+    depends_on: [servicio]

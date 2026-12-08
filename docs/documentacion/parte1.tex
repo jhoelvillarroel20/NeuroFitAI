@@ -1,0 +1,578 @@
+\begin{document}
+
+% ============================================================
+% PORTADA
+% ============================================================
+\begin{titlepage}
+    \begin{tikzpicture}[remember picture, overlay]
+        \coordinate (A) at ($(current page.north west) + (1.5cm,-1.5cm)$);
+        \coordinate (B) at ($(current page.south east) + (-1.5cm,1.5cm)$);
+        \def\bordeColor{blue!40!black}
+        \draw[line width=3pt, color=\bordeColor] (A) rectangle (B);
+        \draw[line width=1pt, color=\bordeColor]
+            ($(A) + (0.15cm,-0.15cm)$) rectangle ($(B) + (-0.15cm,0.15cm)$);
+        \fill[\bordeColor] (A) circle (3pt);
+        \fill[\bordeColor] (B) circle (3pt);
+    \end{tikzpicture}
+
+    \begin{center}
+        \vspace{-1cm}
+        {\LARGE \textbf{UNIVERSIDAD AUTÓNOMA}}\\
+        \vspace{0.2cm}
+        {\LARGE \textbf{GABRIEL RENÉ MORENO}}\\
+        \vspace{0.3cm}
+        {\Large \textbf{FACULTAD DE INGENIERÍA EN CIENCIAS DE LA}}\\
+        \vspace{0.1cm}
+        {\Large \textbf{COMPUTACIÓN Y TELECOMUNICACIONES}}\\
+        \vspace{0.1cm}
+
+        \begin{center}
+\includegraphics[width=0.25\textwidth]{escudo_ficct.png}
+        \end{center}
+
+        \vspace{0.1cm}
+        {\Large \textbf{NEUROFIT AI: PLATAFORMA DE EVALUACIÓN DE FATIGA COGNITIVA Y ESTRÉS MEDIANTE VISIÓN POR COMPUTADORA, DINÁMICA TÁCTIL Y UN MOTOR DE CLASIFICACIÓN EN ENSAMBLADOR x86-64}}\\
+        \vspace{0.2cm}
+        {\large \textbf{MATERIA:} Programación Ensamblador}\\
+        \vspace{0.2cm}
+        {\large \textbf{NÚMERO DE PROYECTO:} 43}\\
+        \vspace{0.3cm}
+\textbf{Tutor:}\\[0.3cm]
+\begin{tabular}{c}
+    MSc. Ing. Valentín Guzmán Flores \\
+\end{tabular}
+
+        \vspace{0.3cm}
+        \textbf{Integrantes:}\\
+        \vspace{0.2cm}
+        {\small
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{l l l l l}
+            \multicolumn{1}{c}{\textbf{Nombre}} & \multicolumn{1}{c}{\textbf{Registro}} & \multicolumn{1}{c}{\textbf{Grupo}} & \multicolumn{1}{c}{\textbf{ORCID}} & \multicolumn{1}{c}{\textbf{Carrera}} \\
+            Villarroel Rocha Jhoel Arturo          & 225003491 & SX & \href{https://orcid.org/0009-0004-8384-3763}{0009-0004-8384-3763} & Ing. Sistemas \\
+            Torrico Maquera Gustavo Gilmer         & 225003317 & MV & \href{https://orcid.org/0009-0008-5094-628X}{0009-0008-5094-628X} & Ing. Sistemas \\
+            Rodriguez Ramirez Patricia             & 225002965 & SX & \href{https://orcid.org/0009-0002-1379-8130}{0009-0002-1379-8130} & Ing. Sistemas \\
+            Chiri Condori Juan David               & 225032260 & SX & \href{https://orcid.org/0009-0000-9062-7293}{0009-0000-9062-7293} & Ing. Sistemas \\
+            Osorio Portanda Pablo Alejandro        & 225002310 & SX & \href{https://orcid.org/0009-0008-8932-3455}{0009-0008-8932-3455} & Ing. Sistemas \\
+        \end{tabular}}
+        \vfill
+        \textbf{Santa Cruz de la Sierra -- Bolivia}\\
+        \textbf{2026}
+        \vspace*{-0.7cm}
+    \end{center}
+\end{titlepage}
+
+% ============================================================
+% ÍNDICES
+% ============================================================
+\newpage
+\renewcommand{\contentsname}{\hfill\Large\bfseries ÍNDICE GENERAL\hfill}
+\tableofcontents
+\newpage
+\renewcommand{\listfigurename}{\hfill\Large\bfseries ÍNDICE DE FIGURAS\hfill}
+\listoffigures
+\newpage
+\renewcommand{\listtablename}{\hfill\Large\bfseries ÍNDICE DE TABLAS\hfill}
+\listoftables
+\newpage
+\renewcommand{\lstlistlistingname}{\hfill\Large\bfseries LISTA DE CÓDIGOS\hfill}
+\lstlistoflistings
+
+\clearpage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+% ============================================================
+\section{MARCO LÓGICO.}
+% ============================================================
+
+\subsection{Contexto y Antecedentes del Problema.}
+
+La fatiga cognitiva y el estrés son dos de los factores que más deterioran el desempeño de
+estudiantes, conductores, operadores de equipos y trabajadores de turnos prolongados. La
+fatiga cognitiva es la disminución transitoria de la eficiencia mental que aparece tras un
+esfuerzo sostenido o una falta de sueño; el estrés, en cambio, es la respuesta del organismo
+ante una demanda percibida como superior a los recursos disponibles. Ambos estados se
+traducen en conductas medibles: se parpadea con otro ritmo, los párpados tardan más en
+abrirse, los ojos se mueven con menos velocidad, el tiempo de reacción se alarga y la mano
+pierde fluidez (Dinges y Grace, 1998; Schleicher et al., 2008; Basner y Dinges, 2011).
+
+Las formas habituales de evaluar el estado de alerta tienen limitaciones. Los cuestionarios
+subjetivos, como la escala de somnolencia de Karolinska (Åkerstedt y Gillberg, 1990),
+dependen de que la persona reconozca y reporte su propio cansancio, algo que justamente se
+altera cuando se está fatigado. Los dispositivos de laboratorio (electroencefalografía, tareas
+de vigilancia psicomotora en equipos dedicados, sensores de seguimiento ocular comerciales) son
+precisos, pero costosos y poco accesibles para un estudiante o una pequeña empresa. Al mismo
+tiempo, casi todas las personas disponen hoy de una cámara web o de un teléfono con pantalla
+táctil, y existen bibliotecas abiertas de visión por computadora que detectan la malla facial y
+el iris en tiempo real dentro del navegador (Lugaresi et al., 2019; Kartynnik et al., 2019).
+
+\textbf{NeuroFit~AI} aprovecha esa oportunidad. Es una plataforma web que mide, en menos de dos
+minutos, diez indicadores de comportamiento (cinco oculares y cinco motores) y los convierte en
+un índice de fatiga de 0 a 100 con tres niveles: \textit{Óptimo}, \textit{Estrés moderado} y
+\textit{Fatiga severa}. El cálculo final del clasificador no lo hace una biblioteca de
+alto nivel, sino un \textbf{motor programado en ensamblador x86-64 (NASM)}, de modo que el
+proyecto une dos mundos que suelen enseñarse por separado: la inteligencia artificial aplicada y
+la programación a nivel de registros, instrucciones SIMD y unidad de punto flotante x87.
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.8}
+\caption{Resumen de limitaciones identificadas en la evaluación de la fatiga cognitiva y el estrés}
+\label{tab:problemas_neurofit}
+\begin{tabular}{|p{0.3\textwidth}|p{0.6\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Limitación} & \textbf{Descripción} \\
+\hline
+Subjetividad & Los cuestionarios dependen de la autopercepción, que se distorsiona justo cuando
+hay cansancio o estrés elevado. \\
+\hline
+Costo del equipo & Los sistemas de seguimiento ocular y de vigilancia psicomotora dedicados
+requieren hardware especializado fuera del alcance de la mayoría. \\
+\hline
+Mediciones aisladas & Muchas soluciones miden solo un indicador (por ejemplo, solo el
+parpadeo), lo que las hace frágiles ante la variabilidad individual. \\
+\hline
+Caja negra & Las soluciones comerciales no muestran qué indicadores pesan en el resultado ni
+cómo se calcula el índice. \\
+\hline
+Privacidad & Enviar el video del rostro a un servidor externo expone datos biométricos
+sensibles. \\
+\hline
+Ensamblador aislado & En la asignatura, la programación en ensamblador suele limitarse a
+ejercicios sueltos que no se conectan con aplicaciones modernas. \\
+\hline
+\end{tabular}
+\end{table}
+
+\clearpage
+\subsection{Descripción y Planteamiento del Problema.}
+
+Hoy no existe, al alcance de un estudiante o de una pequeña organización, una herramienta
+abierta, transparente y que respete la privacidad para estimar de forma objetiva el nivel de
+fatiga y estrés combinando señales de la mirada y de la mano. Esto genera tres deficiencias
+concretas:
+
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Evaluación subjetiva y tardía:} la persona suele notar su cansancio cuando el
+    rendimiento ya cayó, lo que aumenta el riesgo de errores en tareas críticas como estudiar
+    para un examen, conducir o manipular maquinaria.
+    \item \textbf{Barrera económica y técnica:} los equipos que miden estas señales con
+    precisión son caros y exigen personal capacitado, por lo que no se usan de forma cotidiana.
+    \item \textbf{Falta de transparencia:} cuando existe una herramienta automática, rara vez se
+    explica qué señales mide ni cómo las combina; el usuario recibe un número sin poder auditarlo.
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=1cm]
+    \node[nodo=red, text width=8cm, font=\bfseries, inner sep=10pt]
+      (p) at (0,0) {No existe una evaluación objetiva,\\ accesible y transparente de la fatiga};
+
+    \node[nodo=blue, text width=3.8cm, minimum height=1.4cm, font=\small\bfseries] (c1) at (-5,-2.6) {Dependencia de cuestionarios subjetivos};
+    \node[nodo=blue, text width=3.8cm, minimum height=1.4cm, font=\small\bfseries] (c2) at (0,-2.6) {Equipos costosos y especializados};
+    \node[nodo=blue, text width=3.8cm, minimum height=1.4cm, font=\small\bfseries] (c3) at (5,-2.6) {Resultados opacos y sin privacidad};
+
+    \node[nodo=orange, text width=3.8cm, minimum height=1.4cm] (e1) at (-5,-5.0) {Se detecta el cansancio cuando ya hay errores};
+    \node[nodo=orange, text width=3.8cm, minimum height=1.4cm] (e2) at (0,-5.0) {Pocas personas pueden medirse con regularidad};
+    \node[nodo=orange, text width=3.8cm, minimum height=1.4cm] (e3) at (5,-5.0) {Desconfianza en el resultado y riesgo biométrico};
+
+    \draw[flecha] (p.south) -- ++(0,-0.6) -| (c1.north);
+    \draw[flecha] (p.south) -- (c2.north);
+    \draw[flecha] (p.south) -- ++(0,-0.6) -| (c3.north);
+    \draw[flecha] (c1) -- (e1);
+    \draw[flecha] (c2) -- (e2);
+    \draw[flecha] (c3) -- (e3);
+
+    \node[etiqueta, anchor=east] at (-7.1,-2.6) {Causas};
+    \node[etiqueta, anchor=east] at (-7.1,-5.0) {Efectos};
+\end{tikzpicture}
+\caption{Árbol de causas y efectos de la problemática abordada por NeuroFit AI.}
+\label{fig:problema_neurofit}
+\end{figure}
+
+\textbf{Pregunta de investigación.} ¿Es posible estimar, con una cámara web y una pantalla
+táctil convencionales, un índice objetivo de fatiga cognitiva y estrés, calculando la
+clasificación final en un motor de ensamblador x86-64 y sin que el video del rostro salga del
+dispositivo del usuario?
+
+\clearpage
+\subsection{Justificación del Proyecto.}
+
+\subsubsection{Justificación Técnica e Ingeniería.}
+
+El proyecto integra varias áreas de la ingeniería de sistemas en una sola solución verificable:
+visión por computadora en el navegador (WebAssembly y MediaPipe), procesamiento de señales
+(detección de parpadeos con histéresis, estimación de velocidades y de la suavidad del
+movimiento), aprendizaje automático supervisado (regresión logística y bosques aleatorios),
+programación de bajo nivel (rutina en NASM que usa registros SSE2 y la pila de la FPU x87) y
+arquitectura de software por capas (interfaz, servicio y motor). Cada capa se puede probar de
+forma independiente: la lógica de medición cuenta con ocho pruebas automatizadas, el servicio con
+ocho y el motor en ensamblador con dos que lo comparan contra NumPy en miles de casos.
+
+\subsubsection{Justificación Académica.}
+
+Para la asignatura de Programación Ensamblador, NeuroFit~AI demuestra que el lenguaje de
+máquina no es un contenido histórico: una rutina de apenas 70 instrucciones y 264 bytes de código realiza
+la inferencia de un modelo de aprendizaje automático. El estudiante debe aplicar registros de
+propósito general, direccionamiento con base e índice, bucles, reserva de espacio en la pila,
+la convención de llamada System~V AMD64, instrucciones escalares de doble precisión de SSE2 y la
+pila de registros de la FPU x87 para evaluar la exponencial. Además, aprende a enlazar el
+objeto resultante como biblioteca compartida y a invocarlo desde un lenguaje de alto nivel,
+que es el patrón real con el que se aceleran rutinas críticas en la industria.
+
+\subsubsection{Justificación Social y Operativa.}
+
+Un instrumento de bajo costo que advierte el desgaste mental antes de un examen, de una jornada
+de conducción o de un turno de trabajo contribuye a la prevención de errores y de accidentes.
+Al ejecutarse en un navegador, la herramienta funciona en una computadora de oficina o en un
+teléfono, sin instalar sensores adicionales, y entrega recomendaciones de acción simples
+(pausa, regla 20-20-20, descanso).
+
+\subsubsection{Justificación Ética y de Privacidad.}
+
+El rostro es un dato biométrico. Por diseño, el video se procesa íntegramente en el navegador
+y nunca se transmite: al servicio solo llegan diez números por evaluación. Esta decisión reduce
+el riesgo de exposición de datos, evita costos de ancho de banda y permite cumplir con el
+principio de minimización de datos. La aplicación, además, declara de forma explícita que es
+una herramienta de apoyo y no un diagnóstico médico, y advierte cuando el modelo fue entrenado
+con datos simulados.
+
+\clearpage
+\subsection{Formulación de Objetivos.}
+
+\subsubsection{Objetivo General.}
+
+Desarrollar una plataforma web que estime el nivel de fatiga cognitiva y estrés de una persona a
+partir de indicadores oculares (cámara web) y motores (pantalla táctil), cuyo clasificador final
+esté programado en ensamblador x86-64 con NASM, protegiendo la privacidad al procesar el video
+únicamente en el dispositivo del usuario.
+
+\subsubsection{Objetivos Específicos.}
+
+\begin{enumerate}[leftmargin=*]
+    \item Implementar la detección de parpadeos, el porcentaje de cierre ocular (PERCLOS), la
+    velocidad de las sacadas y la estabilidad de la fijación a partir de la malla facial de
+    MediaPipe.
+    \item Diseñar dos pruebas táctiles breves, una de tiempo de reacción y otra de trazo sobre
+    un círculo, que entreguen cinco métricas de desempeño motor, entre ellas el \textit{jerk}.
+    \item Programar en NASM x86-64 una rutina que estandarice las métricas, calcule los puntajes
+    de una regresión logística multinomial y aplique la función softmax usando SSE2 y la FPU
+    x87.
+    \item Construir un servicio de inferencia (FastAPI) que valide los datos, invoque el motor
+    en ensamblador por medio de \texttt{ctypes}, guarde el historial y reporte qué motor
+    produjo cada resultado.
+    \item Desarrollar una interfaz responsive que guíe la evaluación, muestre el índice 0--100,
+    las métricas, un mapa de calor de la mirada y recomendaciones, y permita guardar el
+    informe en PDF.
+    \item Verificar el sistema con pruebas automatizadas y mediciones, y definir un protocolo
+    para reemplazar los datos simulados por datos reales etiquetados.
+\end{enumerate}
+
+\subsubsection{Alcance y Limitaciones.}
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.6}
+\caption{Alcance y limitaciones del proyecto}
+\label{tab:alcance}
+\begin{tabular}{|p{0.22\textwidth}|p{0.70\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Aspecto} & \textbf{Descripción} \\
+\hline
+Incluye & Evaluación guiada de 70 s, diez métricas, motor NASM, servicio FastAPI, historial,
+entrenamiento reproducible, pruebas automatizadas, Docker y documentación. \\
+\hline
+No incluye & Diagnóstico médico, monitoreo continuo en segundo plano, seguimiento ocular
+calibrado por hardware especializado ni identificación de personas. \\
+\hline
+Plataforma del motor & Linux x86-64 (también WSL2 o Docker). En Windows nativo el servicio
+usa automáticamente scikit-learn. \\
+\hline
+Validez del modelo & El modelo entregado se entrena con datos \textbf{simulados}. Su exactitud
+no demuestra capacidad de detectar fatiga real; para ello se propone el protocolo de la
+Sección~\ref{sec:protocolo_datos}. \\
+\hline
+Condiciones de uso & Rostro frontal y bien iluminado, cámara de al menos 480p, navegador
+moderno y conexión HTTPS o \texttt{localhost}. \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsubsection{Hipótesis de Trabajo.}
+
+Se plantea que las diez métricas, combinadas, separan los tres niveles mejor que cualquiera
+de ellas por separado, y que el motor en ensamblador reproduce los resultados de la
+implementación de referencia en NumPy con un error numérico del orden del redondeo de doble
+precisión. La segunda parte de la hipótesis se contrasta en la Sección~\ref{sec:equivalencia};
+la primera solo podrá confirmarse con datos reales.
+
+\clearpage
+% ============================================================
+\section{MARCO TEÓRICO.}
+% ============================================================
+
+\subsection{Fatiga Cognitiva y Estrés.}
+
+La \textbf{fatiga cognitiva} es una disminución reversible del rendimiento mental producida por
+una actividad prolongada o por la privación de sueño. Se manifiesta como menor atención
+sostenida, mayor variabilidad en el tiempo de respuesta y aparición de lapsos, es decir,
+momentos en que la persona deja de responder durante un intervalo anormalmente largo (Basner y
+Dinges, 2011). El \textbf{estrés} es una respuesta fisiológica y conductual ante exigencias que
+superan los recursos percibidos. Aunque son fenómenos distintos, ambos se solapan: el estrés
+sostenido produce fatiga, y la fatiga reduce la capacidad de afrontar el estrés. Por eso el
+proyecto los agrupa en una escala ordinal de tres niveles de desgaste en lugar de intentar
+separarlos como causas independientes.
+
+Los indicadores más estudiados son de dos familias: \textit{oculares} (parpadeo, cierre
+palpebral, movimientos sacádicos) y \textit{psicomotores} (tiempo de reacción, precisión y
+suavidad del movimiento). NeuroFit~AI mide cinco de cada familia.
+
+\subsection{Indicadores Oculares.}
+
+\subsubsection{Parpadeo: frecuencia y duración.}
+
+Un parpadeo es un cierre y apertura rápidos del párpado, de unos 100 a 400~ms. Con el aumento
+de la fatiga cambian tanto la frecuencia como la duración: Stern et al. (1994) propusieron la
+tasa de parpadeo como posible medida de fatiga, y Schleicher et al. (2008) encontraron que la
+duración del parpadeo y los cierres lentos son marcadores consistentes de somnolencia. La
+frecuencia por sí sola es ambigua (puede subir con el estrés y bajar con la concentración
+visual intensa), por lo que el sistema la combina con la duración y con el PERCLOS.
+
+\subsubsection{Relación de Aspecto del Ojo (EAR).}
+
+Soukupová y Čech (2016) propusieron una medida geométrica sencilla de la apertura del ojo a
+partir de seis puntos de referencia (\textit{landmarks}) del contorno:
+\begin{equation}
+\mathrm{EAR}=\frac{\lVert p_2-p_6\rVert+\lVert p_3-p_5\rVert}{2\,\lVert p_1-p_4\rVert}.
+\label{eq:ear}
+\end{equation}
+El numerador mide la altura del ojo en dos posiciones y el denominador su ancho. Con el ojo
+abierto el EAR es aproximadamente constante (valores típicos de 0.25 a 0.35); al cerrarse cae
+hacia cero. Como la apertura natural varía entre personas, NeuroFit~AI mide primero el EAR
+con los ojos abiertos durante una calibración de 4~s y expresa todos los umbrales como
+\emph{fracciones} de ese valor base.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=1.0]
+  \draw[thick, fill=white] (0,0) .. controls (1.2,1.6) and (3.8,1.6) .. (5,0) .. controls (3.8,-1.6) and (1.2,-1.6) .. (0,0);
+  \fill[blue!60!black] (2.5,0) circle (0.55);
+  \fill[black] (2.5,0) circle (0.25);
+  \foreach \p/\x/\y/\l in {1/0/0/{p_1}, 2/1.45/0.95/{p_2}, 3/3.55/0.95/{p_3}, 4/5/0/{p_4}, 5/3.55/-0.95/{p_5}, 6/1.45/-0.95/{p_6}}
+    {\fill[red!70!black] (\x,\y) circle (2.5pt); \node[font=\small] at (\x,\y+0.0) [above right=1pt] {$\l$};}
+  \draw[<->, thick, green!50!black] (1.45,-0.95) -- (1.45,0.95);
+  \draw[<->, thick, green!50!black] (3.55,-0.95) -- (3.55,0.95);
+  \draw[<->, thick, orange!80!black] (0,-1.55) -- (5,-1.55);
+  \node[font=\footnotesize, green!40!black] at (0.65,0) {$\lVert p_2-p_6\rVert$};
+  \node[font=\footnotesize, green!40!black] at (4.4,0.2) {$\lVert p_3-p_5\rVert$};
+  \node[font=\footnotesize, orange!70!black] at (2.5,-1.85) {$\lVert p_1-p_4\rVert$};
+\end{tikzpicture}
+\caption{Seis puntos del contorno del ojo y distancias que forman el EAR (Soukupová y Čech, 2016).}
+\label{fig:ear}
+\end{figure}
+
+\subsubsection{PERCLOS.}
+
+PERCLOS es el porcentaje de tiempo, dentro de una ventana, en que el ojo permanece cerrado al
+menos en un 80\,\%. Dinges y Grace (1998) lo evaluaron como medida de alerta frente al
+desempeño en una tarea de vigilancia psicomotora y es uno de los indicadores de somnolencia más
+citados. En este proyecto se aproxima como la fracción del tiempo con $\mathrm{EAR}<0.25\,\mathrm{EAR}_0$,
+donde $\mathrm{EAR}_0$ es la apertura base de la persona.
+
+\subsubsection{Sacadas y fijaciones.}
+
+Los ojos alternan \emph{fijaciones} (periodos en que la mirada permanece casi quieta) y
+\emph{sacadas} (saltos balísticos de un punto a otro) (Rayner, 1998). La velocidad máxima de las
+sacadas disminuye con la somnolencia y la fatiga, por lo que se ha propuesto como índice de
+activación (Di Stasi et al., 2013). Además, un ojo cansado mantiene peor la fijación: aparecen
+más microdesplazamientos y desvíos. NeuroFit~AI estima la velocidad media de las sacadas y la
+dispersión de la mirada durante las fijaciones, ambas en unidades relativas al ancho del ojo
+para no depender de la distancia a la cámara.
+
+\subsection{Indicadores Motores.}
+
+\subsubsection{Tiempo de reacción y lapsos.}
+
+La tarea de vigilancia psicomotora (PVT) pide responder lo más rápido posible a estímulos que
+aparecen en momentos aleatorios (Dinges y Powell, 1985). Es muy sensible a la privación de
+sueño: el tiempo de reacción medio aumenta, su variabilidad crece y aparecen lapsos, definidos
+convencionalmente como respuestas de 500~ms o más (Basner y Dinges, 2011). NeuroFit~AI usa una
+versión breve de 15~s: calcula el tiempo medio, su desviación estándar y la tasa de errores, que
+reúne las omisiones (no tocar el estímulo en 1.5~s) y los toques en vacío (anticipaciones).
+
+\subsubsection{Suavidad del movimiento: el \textit{jerk}.}
+
+Hogan (1984) y Flash y Hogan (1985) mostraron que los movimientos voluntarios sanos del brazo
+se aproximan al que minimiza el \emph{jerk}, la derivada tercera de la posición. Un movimiento
+suave tiene jerk bajo; el temblor, las correcciones bruscas y la falta de coordinación lo
+elevan. Si $v(t)$ es la rapidez, $a(t)=\dot v$ y $j(t)=\dot a$, el sistema promedia $|j|$
+sobre el trazo. La desviación del trazo, por su parte, mide la precisión espacial: la distancia
+media de los puntos al círculo guía, expresada en radios.
+
+\subsection{Visión por Computadora en el Navegador.}
+
+\textbf{MediaPipe} es un marco de Google para construir canalizaciones de percepción
+(Lugaresi et al., 2019). Su modelo \textit{Face Landmarker} estima la geometría de la superficie
+del rostro a partir de un solo video (Kartynnik et al., 2019) y, con el refinamiento del iris
+(Ablavatski et al., 2020), entrega 478 puntos normalizados por cuadro: 468 de la malla facial y
+10 del iris (5 por ojo). Se ejecuta en el navegador mediante WebAssembly, con aceleración por
+GPU cuando está disponible, por lo que el video no necesita salir del dispositivo.
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{0.8pt}
+\renewcommand{\arraystretch}{1.3}
+\caption{Índices de la malla facial de MediaPipe que usa NeuroFit AI}
+\label{tab:landmarks}
+{\small
+\begin{tabular}{|l|c|c|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Elemento} & \textbf{Ojo A} & \textbf{Ojo B} \\
+\hline
+Esquina externa/interna ($p_1$) & 33 & 362 \\ \hline
+Párpado superior ($p_2$, $p_3$) & 160, 158 & 385, 387 \\ \hline
+Esquina opuesta ($p_4$) & 133 & 263 \\ \hline
+Párpado inferior ($p_5$, $p_6$) & 153, 144 & 373, 380 \\ \hline
+Centro del iris & 468 & 473 \\ \hline
+\end{tabular}}
+\end{table}
+
+\subsection{Aprendizaje Automático Supervisado.}
+
+\subsubsection{Estandarización.}
+
+Las diez métricas tienen unidades y magnitudes muy distintas (milisegundos, fracciones,
+parpadeos por minuto). Antes de combinarlas se estandarizan: $z_i=(x_i-\mu_i)/\sigma_i$, donde
+$\mu_i$ y $\sigma_i$ son la media y la desviación estándar de la característica $i$ en los datos
+de entrenamiento. Así todas aportan en la misma escala (Hastie et al., 2009).
+
+\subsubsection{Regresión logística multinomial y softmax.}
+
+Para $K=3$ clases, el modelo calcula un puntaje lineal por clase,
+\begin{equation}
+l_k=b_k+\sum_{i=1}^{10}W_{ki}\,z_i,\qquad k=0,1,2,
+\label{eq:puntaje}
+\end{equation}
+y los convierte en probabilidades con la función softmax,
+\begin{equation}
+p_k=\frac{e^{\,l_k-m}}{\sum_{j=0}^{2}e^{\,l_j-m}},\qquad m=\max_j l_j.
+\label{eq:softmax}
+\end{equation}
+Restar el máximo $m$ no altera el resultado (el factor $e^{-m}$ se cancela) pero evita el
+desbordamiento numérico cuando algún puntaje es grande (Bishop, 2006). Los parámetros se
+ajustan minimizando la entropía cruzada; en este proyecto lo hace scikit-learn en
+la fase de entrenamiento (Pedregosa et al., 2011), y la \emph{inferencia} (ecuaciones
+\ref{eq:puntaje} y \ref{eq:softmax}) se ejecuta en el motor de ensamblador.
+
+\subsubsection{Índice de fatiga.}
+
+Para entregar una cifra continua se define el índice como el valor esperado del nivel,
+reescalado a 0--100 con pesos $0$, $0.5$ y $1$ para los niveles Óptimo, Estrés moderado y Fatiga
+severa:
+\begin{equation}
+\text{Índice}=100\,(0.5\,p_1+p_2).
+\label{eq:indice}
+\end{equation}
+
+\subsubsection{Bosques aleatorios.}
+
+Un bosque aleatorio entrena muchos árboles de decisión sobre muestras con reemplazo y con
+subconjuntos aleatorios de características, y promedia sus votos (Breiman, 2001). Maneja
+relaciones no lineales y entrega una medida de importancia de las variables, por lo que se usa
+como modelo de comparación y para explicar qué métricas pesan más.
+
+\subsubsection{Métricas de evaluación.}
+
+Se usa la \emph{exactitud} (proporción de aciertos), la \emph{precisión} y la
+\emph{exhaustividad} por clase, y su media armónica, la medida $F_1$; el promedio simple de las
+$F_1$ de las clases es la $F_1$ \emph{macro}. La \emph{matriz de confusión} muestra qué clases
+se confunden entre sí. La \emph{validación cruzada estratificada} de $k$ pliegues reparte los
+datos de entrenamiento en $k$ grupos que conservan la proporción de clases para estimar la
+variabilidad del rendimiento (Hastie et al., 2009).
+
+\subsection{Arquitectura x86-64 Relevante para el Motor.}
+
+\subsubsection{Registros de propósito general.}
+
+x86-64 ofrece 16 registros de 64 bits (\texttt{rax}, \texttt{rbx}, \texttt{rcx}, \texttt{rdx},
+\texttt{rsi}, \texttt{rdi}, \texttt{rbp}, \texttt{rsp}, \texttt{r8}--\texttt{r15}) (Intel
+Corporation, 2023). El motor los usa como contadores e índices (\texttt{rax}, \texttt{rbx},
+\texttt{r10}, \texttt{r11}), como punteros a los argumentos (\texttt{rdi}, \texttt{rsi},
+\texttt{rdx}, \texttt{rcx}, \texttt{r8}, \texttt{r9}) y como puntero de pila (\texttt{rsp}).
+El direccionamiento \texttt{[base + índice*escala]} permite recorrer un arreglo de
+\texttt{double} (8 bytes) con una sola instrucción: \texttt{[rdi + rax*8]}.
+
+\subsubsection{Registros XMM y aritmética escalar de doble precisión (SSE2).}
+
+Los 16 registros XMM de 128 bits sirven para aritmética de punto flotante. Las instrucciones
+terminadas en \texttt{sd} (\textit{scalar double}) operan solo sobre los 64 bits bajos:
+\texttt{movsd} (mover), \texttt{addsd}, \texttt{subsd}, \texttt{mulsd}, \texttt{divsd} y
+\texttt{maxsd}. El motor usa \texttt{xmm0}--\texttt{xmm3} como acumulador, producto parcial,
+máximo y suma.
+
+\subsubsection{La FPU x87.}
+
+La unidad x87 es una pila de ocho registros de 80 bits (\texttt{st0}--\texttt{st7}) que
+conserva instrucciones transcendentes que SSE no tiene. Interesan aquí
+\texttt{fldl2e} (carga $\log_2 e$), \texttt{fmulp}, \texttt{frndint} (redondea al entero más
+cercano), \texttt{f2xm1} (calcula $2^x-1$ para $|x|\le 1$), \texttt{fscale} (multiplica
+\texttt{st0} por $2^{\lfloor\texttt{st1}\rfloor}$) y \texttt{fstp} (guarda y saca de la pila)
+(Intel Corporation, 2023). El resultado de cada etapa debe dejar la pila x87 vacía al volver
+de la función, como exige la convención de llamada.
+
+\subsection{Formato IEEE 754 de Doble Precisión.}
+
+Los números \texttt{double} usan 64 bits: 1 de signo, 11 de exponente con sesgo 1023 y 52 de
+mantisa con un 1 implícito (IEEE, 2019; Goldberg, 1991). El valor es
+$(-1)^s\times 1.m\times 2^{e-1023}$. Por ejemplo, $0.5=1.0\times2^{-1}$ tiene exponente
+$-1+1023=1022=\texttt{3FE}_{16}$ y mantisa 0, de modo que su codificación es
+\texttt{3FE0000000000000}; en cambio, $100.0=1.5625\times2^{6}$ tiene exponente
+$6+1023=1029=\texttt{405}_{16}$ y mantisa $0.5625=0.1001_2$, es decir \texttt{4059000000000000}.
+Estas son exactamente las constantes \texttt{medio} y \texttt{cien} de la sección
+\texttt{.rodata} del motor. El error relativo de redondeo de la doble precisión es
+$2^{-53}\approx1.1\times10^{-16}$, lo que anticipa el orden del error observado en la
+Sección~\ref{sec:equivalencia}.
+
+\subsection{Convención de Llamada System V AMD64 y Bibliotecas Compartidas.}
+
+En Linux x86-64, la convención System~V entrega los seis primeros argumentos enteros o de
+puntero en \texttt{rdi}, \texttt{rsi}, \texttt{rdx}, \texttt{rcx}, \texttt{r8} y \texttt{r9};
+los registros \texttt{rbx}, \texttt{rbp} y \texttt{r12}--\texttt{r15} son \emph{preservados por
+la función llamada} (hay que guardarlos si se usan); y la pila x87 debe estar vacía al entrar y
+al salir (Matz et al., 2013). Una rutina que respete esas reglas puede enlazarse con
+\texttt{ld -shared} como biblioteca compartida (\texttt{.so}) y cargarse en tiempo de
+ejecución desde Python con \texttt{ctypes}, que describe los tipos de los argumentos
+(aquí, punteros a \texttt{double}) y realiza la llamada.
+
+\subsection{Cálculo de la Exponencial con la FPU x87.}
+
+Como x86-64 no tiene una instrucción \texttt{exp}, se usa la identidad
+$e^{x}=2^{\,x\log_2 e}$. Sea $y=x\log_2 e$. Se separa $y=n+f$ con $n=\mathrm{round}(y)$ entero y
+$f\in[-0.5,\,0.5]$. Entonces
+\begin{equation}
+e^{x}=2^{y}=2^{f}\cdot 2^{n}=\bigl(1+\mathrm{F2XM1}(f)\bigr)\cdot 2^{n},
+\label{eq:exp_x87}
+\end{equation}
+donde \texttt{F2XM1} calcula $2^f-1$ (definida solo para $|f|\le 1$, de ahí la reducción
+previa) y \texttt{FSCALE} aplica el factor $2^n$ sumando $n$ al exponente. Es la misma
+reducción de rango que usan las bibliotecas matemáticas; la Sección~\ref{sec:exp_desk} la
+sigue paso a paso con números reales.
+
+\subsection{Tecnologías Web y de Servicio.}
+
+\begin{itemize}[leftmargin=*]
+\item \textbf{Next.js y React:} biblioteca de interfaces con renderizado en servidor; aquí se
+usa para la aplicación de una sola página (Vercel, 2024).
+\item \textbf{API de medios del navegador:} \texttt{getUserMedia} entrega el flujo de la cámara
+y solo está disponible en contextos seguros (HTTPS o \texttt{localhost}).
+\item \textbf{Canvas HTML5 y \textit{Pointer Events}:} permiten dibujar el círculo guía y
+registrar la posición y la marca de tiempo de cada punto del trazo con el dedo o el ratón.
+\item \textbf{FastAPI y Pydantic:} marco de servicios web en Python con validación de datos por
+tipos y documentación interactiva automática (Ramírez, 2018).
+\item \textbf{SQLite:} base de datos embebida de un solo archivo, suficiente para el historial.
+\item \textbf{NASM:} ensamblador \textit{Netwide} para x86/x86-64 con sintaxis Intel
+(The NASM Development Team, 2024).
+\end{itemize}

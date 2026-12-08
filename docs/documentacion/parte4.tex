@@ -1,0 +1,465 @@
+
+\clearpage
+% ============================================================
+\section{MODELO DE INTELIGENCIA ARTIFICIAL.}
+\label{sec:modelo}
+% ============================================================
+
+\subsection{Conjunto de Datos Simulado.}
+
+Para poder construir y probar todo el sistema antes de contar con voluntarios, el módulo
+\texttt{generar\_datos.py} produce un conjunto de entrenamiento sintético. Para cada nivel se
+define un perfil con la media y la desviación estándar de cada característica
+(Tabla~\ref{tab:perfiles}); los valores se extraen de una distribución normal, se recortan a los
+rangos físicos permitidos y se generan 400 muestras por nivel (1\,200 en total). Después se
+reasigna al azar la etiqueta del 5\,\% de las muestras para imitar el solapamiento real entre
+niveles. La semilla del generador es fija (7), por lo que el entrenamiento es reproducible.
+
+\input{tablas/perfiles}
+
+Las tendencias de los perfiles siguen la literatura descrita en el marco teórico: el parpadeo
+se alarga y el PERCLOS aumenta con el desgaste, la velocidad de sacada disminuye, y el tiempo de
+reacción, sus lapsos, los errores y el jerk crecen (Dinges y Grace, 1998; Schleicher et al., 2008;
+Di Stasi et al., 2013; Basner y Dinges, 2011). La frecuencia de parpadeo es la excepción
+deliberada: sube en el nivel de estrés y baja en el de fatiga, porque su sentido depende del tipo de
+desgaste (Stern et al., 1994).
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.5}
+\caption{Advertencia de validez sobre el conjunto de datos simulado}
+\label{tab:advertencia}
+\begin{tabular}{|p{0.95\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Qué significan las métricas obtenidas con datos simulados} \\
+\hline
+Como los datos se generan a partir de los mismos perfiles que luego se usan para evaluar, el modelo
+aprende a reconocer \emph{el generador}, no a personas cansadas. Una exactitud cercana al 94\,\% demuestra
+que el \textbf{sistema funciona de extremo a extremo} (medir, enviar, clasificar, mostrar), pero \textbf{no} demuestra
+que detecte fatiga real. La aplicación advierte esto en la pantalla de resultados. \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Procedimiento de Entrenamiento.}
+
+El programa \texttt{entrenar.py} (Código~\ref{lst:entrenar}) ejecuta los siguientes pasos:
+
+\begin{enumerate}[leftmargin=*]
+\item \textbf{Cargar datos.} Si existe \texttt{datos/dataset\_real.csv} con al menos 60 filas y los tres
+niveles, usa datos reales; en caso contrario, genera los simulados. La opción \texttt{--real}
+exige datos reales y \texttt{--simulado} fuerza los sintéticos.
+\item \textbf{Separar} 80\,\% para entrenamiento y 20\,\% para prueba, de forma estratificada
+(semilla 7).
+\item \textbf{Comparar dos modelos} con validación cruzada estratificada de 5 pliegues sobre el
+conjunto de entrenamiento y la medida $F_1$ macro: un Random Forest de 300 árboles con profundidad
+máxima 8 y pesos de clase balanceados, y una regresión logística multinomial; ambos precedidos de un
+estandarizador.
+\item \textbf{Elegir} el de mayor $F_1$ y evaluarlo una sola vez en el conjunto de prueba.
+\item \textbf{Reentrenar} con todos los datos y guardar el modelo (\texttt{modelo.joblib}) junto con
+las métricas (\texttt{metricas.json}).
+\item \textbf{Exportar a JSON} la media, la desviación, los pesos y los sesgos de la regresión logística
+(\texttt{lr\_pesos.json}), que es lo que lee el motor en ensamblador.
+\end{enumerate}
+
+\lstinputlisting[style=pystyle, caption={Entrenamiento y exportación de pesos (\texttt{entrenar.py})}, label=lst:entrenar]{codigo/entrenar.py}
+
+\subsection{Resultados del Entrenamiento.}
+
+\input{tablas/cv}
+
+En validación cruzada, el Random Forest obtuvo $F_1=0.952$ y la regresión logística $0.937$;
+la diferencia es de 1.5 puntos porcentuales. El Random Forest resultó el mejor y se evaluó en el
+conjunto de prueba (240 muestras).
+
+\input{tablas/confusion}
+
+\input{tablas/metricas_clase}
+
+La exactitud global fue 94.2\,\% ($226$ de 240). La matriz muestra que los errores se reparten de manera
+pareja y casi todos son entre niveles contiguos; el mayor acierto relativo es el de Óptimo (recall
+0.975), coherente con que sea la clase mejor separada del resto. Solo 2 muestras Óptimo se
+clasificaron como Fatiga y 3 Fatiga como Óptimo, un error de dos niveles que debería ser raro.
+
+\subsection{Importancia de las Características.}
+
+\input{tablas/importancias}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[xbar, width=0.92\textwidth, height=8.2cm, xmin=0, xmax=26, bar width=7pt,
+  symbolic y coords={Velocidad de sacada, Jerk, Inestabilidad de fijación, Frecuencia de parpadeo, Desviación del trazo,
+                      TR medio, Errores, Duración del parpadeo, TR desviación, PERCLOS},
+  ytick=data, y tick label style={font=\scriptsize}, nodes near coords, nodes near coords style={font=\scriptsize},
+  xlabel={Importancia (\%)}, enlarge y limits=0.07, xmajorgrids]
+\addplot[fill=blue!55!black] coordinates {(1.6,Velocidad de sacada) (4.0,Jerk) (5.2,Inestabilidad de fijación) (7.2,Frecuencia de parpadeo)
+  (7.5,Desviación del trazo) (11.4,TR medio) (11.7,Errores) (12.9,Duración del parpadeo) (15.7,TR desviación) (22.7,PERCLOS)};
+\end{axis}
+\end{tikzpicture}
+\caption{Importancia de cada característica en el Random Forest entrenado con datos simulados.}
+\label{fig:importancias}
+\end{figure}
+
+El PERCLOS es la característica más influyente (22.7\,\%), seguida de la variabilidad del tiempo de
+reacción y de la duración del parpadeo, lo que concuerda con la literatura que señala el cierre
+ocular y los lapsos de respuesta como los indicadores más sensibles de somnolencia (Dinges y Grace,
+1998; Basner y Dinges, 2011). La velocidad de sacada pesa poco (1.6\,\%) porque en el perfil simulado
+su diferencia entre niveles es pequeña respecto a su dispersión. Con datos reales este orden podría
+cambiar, y es justamente una de las preguntas que el estudio con voluntarios debe responder.
+
+\subsection{Por Qué el Motor en Ensamblador Usa la Regresión Logística.}
+
+El motor implementa la regresión logística y no el bosque aleatorio por tres razones técnicas:
+(1) su inferencia es una secuencia fija de operaciones aritméticas (estandarización, producto punto,
+softmax) que se traduce directamente a instrucciones SSE2 y x87; (2) sus parámetros caben en $30+3+20$
+números reales, frente a los miles de nodos de 300 árboles; y (3) es interpretable: cada peso indica
+cuánto y en qué sentido contribuye una característica. A cambio, es unos 1.5 puntos porcentuales
+menos exacta en la validación cruzada. La API permite elegir el motor por petición
+(\texttt{"motor": "asm"} o \texttt{"sklearn"}), y la interfaz muestra cuál se utilizó.
+
+\subsection{Interpretación de los Pesos del Modelo Lineal.}
+
+Los pesos de la Tabla~\ref{tab:pesos} se leen sobre las variables ya estandarizadas, por lo que son
+comparables entre sí. Para la clase \textit{Fatiga severa}, los pesos positivos más grandes
+corresponden al PERCLOS ($1.003$), la tasa de errores ($0.743$), el tiempo de reacción medio ($0.712$), la
+desviación del trazo ($0.604$) y la variación del tiempo de reacción ($0.572$); el único peso
+negativo relevante es el de la velocidad de sacada ($-0.261$), es decir, que una sacada más veloz
+\emph{resta} probabilidad de fatiga, como predice la teoría. La clase \textit{Óptimo} tiene pesos
+negativos en casi todos los indicadores de deterioro. La clase \textit{Estrés moderado} tiene su mayor
+peso en la frecuencia de parpadeo ($0.76$), consecuencia del perfil simulado descrito antes. Hay que
+recordar que estas relaciones reflejan el generador de datos y no un hallazgo empírico.
+
+\subsection{Ponderación de las Pruebas Táctiles (\texttt{PESO\_TACTIL}).}
+\label{sec:peso_tactil}
+
+Las pruebas de reacción y de trazo dependen del dispositivo de entrada: con el dedo en una pantalla táctil son
+precisas, pero con el \textit{trackpad} de una laptop los tiempos de reacción se alargan y el trazo pierde fluidez
+aunque la persona esté descansada. Para que ese efecto no distorsione el nivel, el servicio permite atenuar las cinco
+métricas táctiles antes de clasificar, acercándolas a su media de entrenamiento $\mu_i$:
+\begin{equation}
+x_i'=\mu_i+a\,(x_i-\mu_i),\qquad 0\le a\le1,
+\label{eq:peso_tactil}
+\end{equation}
+donde $a$ es el valor de la variable de entorno \texttt{PESO\_TACTIL}. Con $a=1$ no hay cambio y con $a=0$ las pruebas
+táctiles dejan de influir; en la versión entregada $a=0.4$ por defecto. En la regresión logística equivale a multiplicar por
+$a$ los pesos de esas columnas. Se aplica solo al calcular el nivel: el historial y los datos para reentrenar conservan los
+valores originales, y cada resultado informa el peso usado.
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{0.8pt}
+\renewcommand{\arraystretch}{1.3}
+\caption{Efecto de \texttt{PESO\_TACTIL} en una evaluación hecha con trackpad (motor ensamblador)}
+\label{tab:peso_tactil}
+{\small
+\begin{tabular}{|c|l|c|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Peso $a$} & \textbf{Nivel resultante} & \textbf{Índice} \\
+\hline
+1.0 (sin atenuar) & Fatiga severa & 96.7 \\ \hline
+0.6 & Fatiga severa & 78.3 \\ \hline
+0.4 (valor por defecto) & Estrés moderado & 64.1 \\ \hline
+0.2 & Estrés moderado & 55.2 \\ \hline
+0 (sin pruebas táctiles) & Estrés moderado & 51.3 \\ \hline
+\end{tabular}}
+\end{table}
+
+Los datos de la Tabla~\ref{tab:peso_tactil} corresponden a una evaluación real en laptop (parpadeo de 28 por minuto, tiempo de
+reacción de 961~ms y 33\,\% de errores). Incluso sin pruebas táctiles el resultado no llega a Óptimo, porque las métricas
+oculares también se alejan del perfil simulado: esto indica que la calibración ocular sigue pendiente. Es importante
+entender que \texttt{PESO\_TACTIL} es un \textbf{ajuste manual} y no una validación; la solución de fondo es recolectar
+datos reales con el mismo tipo de dispositivo (laptop con trackpad) para que el modelo aprenda por sí solo cuánta confianza dar
+a cada prueba.
+
+\subsection{Amenazas a la Validez y Límites.}
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.4}
+\caption{Amenazas a la validez del sistema y mitigaciones propuestas}
+\label{tab:amenazas}
+\small
+\begin{tabular}{|>{\raggedright\arraybackslash}p{0.24\textwidth}|>{\raggedright\arraybackslash}p{0.34\textwidth}|>{\raggedright\arraybackslash}p{0.30\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Amenaza} & \textbf{Descripción} & \textbf{Mitigación} \\
+\hline
+Circularidad de los datos & El modelo se evalúa con el mismo generador que lo entrena. & Recolectar datos reales y reportar métricas solo sobre ellos. \\ \hline
+Variabilidad entre personas & Cada persona tiene su apertura ocular, ritmo de parpadeo y destreza manual. & Calibración personal del EAR; validación dejando a una persona fuera. \\ \hline
+Condiciones de captura & Luz, ángulo, gafas, cabello o cámara distintos alteran el EAR. & Control de calidad (rostro $\ge60$\,\% del tiempo) y guía de uso. \\ \hline
+Frecuencia de cuadros & A 30 cuadros/s las sacadas se subestiman. & Tratar la velocidad como medida relativa; usar cámaras de mayor frecuencia. \\ \hline
+Etiquetas subjetivas & La etiqueta real es lo que la persona declara sentir. & Usar una escala validada (KSS) y registrar hora y horas de sueño. \\ \hline
+Tamaño de muestra & Con pocos voluntarios el modelo sobreajusta. & Mínimo de 15--30 personas con varias sesiones; validación cruzada por sujeto. \\ \hline
+Uso indebido & Interpretar el índice como diagnóstico. & Avisos explícitos en la aplicación y en este documento. \\ \hline
+\end{tabular}
+\end{table}
+
+\subsection{Protocolo Propuesto para Recolectar Datos Reales.}
+\label{sec:protocolo_datos}
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.4}
+\caption{Protocolo para reemplazar los datos simulados por datos reales}
+\label{tab:protocolo}
+\small
+\begin{tabular}{|c|>{\raggedright\arraybackslash}p{0.22\textwidth}|>{\raggedright\arraybackslash}p{0.57\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{N.º} & \textbf{Etapa} & \textbf{Acción} \\
+\hline
+1 & Participantes & Reunir de 15 a 30 voluntarios mayores de edad, con consentimiento informado que explique qué se mide, que el video no se guarda y que pueden retirarse. \\ \hline
+2 & Sesiones & Cada persona realiza de 2 a 3 evaluaciones en distintos momentos (por ejemplo, al comenzar y al terminar la jornada), en la misma habitación, con luz frontal y la misma cámara. \\ \hline
+3 & Etiquetado & Tras el resultado, la persona marca cómo se siente. Se sugiere complementar con la escala KSS (Åkerstedt y Gillberg, 1990) y asignar 1--3 a Óptimo, 4--6 a Estrés moderado y 7--9 a Fatiga severa (propuesta de equivalencia que el equipo debe validar). \\ \hline
+4 & Exportación & Ejecutar \texttt{python -m entrenamiento.exportar\_dataset}; genera \texttt{datos/dataset\_real.csv} con la columna \texttt{persona} (el alias). Luego \texttt{python -m entrenamiento.resumen\_datos} muestra, por característica, la media por nivel y cuánto separa Óptimo de Fatiga. \\ \hline
+5 & Reentrenamiento & Ejecutar \texttt{python -m entrenamiento.entrenar --real}. El programa exige al menos 60 filas y los tres niveles. \\ \hline
+6 & Validación & El entrenamiento separa por persona automáticamente cuando todas las filas tienen alias y hay al menos 4 participantes (\texttt{GroupShuffleSplit} y \texttt{GroupKFold}); reportar exactitud, $F_1$ macro y matriz de confusión. \\ \hline
+7 & Calibración de umbrales & Revisar el objeto \texttt{UMBRALES} de \texttt{ocular.mjs} con histogramas de las métricas reales. \\ \hline
+8 & Reporte & Informar tamaño de muestra, condiciones, métricas y limitaciones, sin extrapolar a otras poblaciones. \\ \hline
+\end{tabular}
+\end{table}
+
+\clearpage
+% ============================================================
+\section{GUÍA DE IMPLEMENTACIÓN Y EJECUCIÓN PASO A PASO.}
+\label{sec:guia}
+% ============================================================
+
+Esta guía permite que cualquier integrante del equipo ponga en marcha el proyecto desde cero. El
+mismo contenido se entrega en el archivo \texttt{LEEME\_EJECUCION.txt} dentro del código del proyecto.
+El proyecto se puede ejecutar de tres maneras; la Tabla~\ref{tab:opciones} ayuda a elegir.
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.4}
+\caption{Opciones para ejecutar NeuroFit AI}
+\label{tab:opciones}
+\small
+\begin{tabular}{|>{\raggedright\arraybackslash}p{0.22\textwidth}|>{\raggedright\arraybackslash}p{0.40\textwidth}|>{\raggedright\arraybackslash}p{0.26\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Opción} & \textbf{Cuándo usarla} & \textbf{Motor ensamblador} \\
+\hline
+A. Linux o WSL2 & Recomendada en Windows: todo se ejecuta dentro de Ubuntu y el navegador de Windows abre \texttt{localhost}. & Sí \\ \hline
+B. Docker & Si no se quiere instalar herramientas; un solo comando. & Sí (se compila en la imagen) \\ \hline
+C. Windows nativo & Solo para probar la interfaz rápidamente. & No: usa scikit-learn \\ \hline
+\end{tabular}
+\end{table}
+
+\subsection{Paso 1: Requisitos.}
+
+\begin{itemize}[leftmargin=*]
+\item Navegador Chrome o Edge actualizado y una webcam.
+\item \textbf{Node.js 20 o superior} y \textbf{Python 3.11 o superior}.
+\item Para el motor en ensamblador: \texttt{nasm}, \texttt{make} y \texttt{binutils} (el enlazador \texttt{ld}) en Linux o WSL2.
+\item Conexión a internet la primera vez (para descargar dependencias y el modelo de visión).
+\end{itemize}
+
+\subsection{Paso 2: Preparar el Entorno (Windows con WSL2).}
+
+\begin{bloque}
+\begin{lstlisting}[language={}, style=bashstyle, caption={Instalación de WSL2 y herramientas (PowerShell como administrador, luego Ubuntu)}, label=lst:wsl]
+# En PowerShell (administrador). Reiniciar el equipo al terminar:
+wsl --install -d Ubuntu
+
+# Dentro de Ubuntu (WSL):
+sudo apt update
+sudo apt install -y nasm make binutils python3 python3-venv python3-pip curl
+curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+sudo apt install -y nodejs
+nasm -v && python3 --version && node --version
+\end{lstlisting}
+\end{bloque}
+
+\subsection{Paso 3: Servicio de IA y Motor en Ensamblador.}
+
+\begin{bloque}
+\begin{lstlisting}[language={}, style=bashstyle, caption={Compilar el motor, entrenar el modelo y levantar la API}, label=lst:paso_servicio]
+cd NeuroFitAI/servicio
+python3 -m venv .venv
+source .venv/bin/activate                  # en Windows nativo: .venv\Scripts\activate
+pip install -r requirements.txt
+make -C motor                              # NASM + ld  ->  motor/libneurofit.so
+python -m entrenamiento.entrenar           # crea el modelo y los pesos del motor
+uvicorn app.main:app --port 8000           # dejar esta terminal abierta
+\end{lstlisting}
+\end{bloque}
+
+Para comprobar que el servicio funciona, abrir en otra terminal
+\texttt{curl http://localhost:8000/salud}; debe responder \texttt{"modelo\_cargado": true} y
+\texttt{"motor\_asm": true}. La documentación interactiva de la API está en
+\texttt{http://localhost:8000/docs}.
+
+\subsection{Paso 4: Interfaz Web.}
+
+\begin{bloque}
+\begin{lstlisting}[language={}, style=bashstyle, caption={Instalar dependencias y abrir la interfaz}, label=lst:paso_web]
+cd NeuroFitAI/web
+cp .env.example .env.local                 # en Windows nativo: copy .env.example .env.local
+npm install                                # tambien copia el WASM de MediaPipe a public/mediapipe
+npm run dev                                # abrir http://localhost:3000
+\end{lstlisting}
+\end{bloque}
+
+\subsection{Paso 5: Primera Evaluación.}
+
+\begin{enumerate}[leftmargin=*]
+\item Abrir \texttt{http://localhost:3000} en Chrome o Edge y pulsar \textit{Empezar evaluación}.
+\item Escribir un alias (opcional) y pulsar \textit{Activar cámara y empezar}; aceptar el permiso de
+cámara. La primera vez se descarga el modelo de visión (unos segundos).
+\item Mirar el punto durante la calibración (4~s) y seguir el punto amarillo durante 30~s sin mover la
+cabeza.
+\item Realizar la prueba de reacción (15~s) y la de trazo (15~s).
+\item Leer el resultado. Verificar en la parte superior que diga \textit{Motor: Ensamblador x86-64 (NASM)}.
+\item Marcar cómo se siente realmente para guardar una etiqueta y revisar el \textit{Historial}.
+\end{enumerate}
+
+\subsection{Paso 6: Ejecución con Docker (alternativa).}
+
+\begin{bloque}
+\begin{lstlisting}[language={}, style=bashstyle, caption={Levantar todo con Docker}, label=lst:docker]
+cd NeuroFitAI
+docker compose up --build        # web: http://localhost:3000   API: http://localhost:8000/docs
+\end{lstlisting}
+\end{bloque}
+
+\subsection{Paso 7: Pruebas Automatizadas.}
+
+\begin{bloque}
+\begin{lstlisting}[language={}, style=bashstyle, caption={Ejecutar las 18 pruebas del proyecto}, label=lst:pruebas_cmd]
+cd NeuroFitAI/servicio && pytest -v        # 10 pruebas: API y motor ensamblador
+cd NeuroFitAI/web      && npm test         # 8 pruebas: analisis ocular y tactil
+\end{lstlisting}
+\end{bloque}
+
+\subsection{Paso 8: Modo sin Internet (Feria).}
+
+El WASM de MediaPipe se copia automáticamente a \texttt{web/public/mediapipe}. El modelo de visión
+(\texttt{face\_landmarker.task}) se descarga la primera vez; para usarlo sin conexión, guardarlo en
+\texttt{web/public/modelos/} y definir la variable indicada en el Código~\ref{lst:modelo_local} dentro de
+\texttt{.env.local}. Se recomienda ejecutar \texttt{npm run build} y \texttt{npm start} para la presentación,
+que es más fluido que el modo de desarrollo.
+
+\begin{bloque}
+\begin{lstlisting}[language={}, style=bashstyle, caption={Uso del modelo de visión sin internet}, label=lst:modelo_local]
+# archivo web/.env.local
+NEXT_PUBLIC_MODELO_URL=/modelos/face_landmarker.task
+\end{lstlisting}
+\end{bloque}
+
+\subsection{Paso 9: Solución de Problemas.}
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.4}
+\caption{Problemas frecuentes y su solución}
+\label{tab:problemas}
+\small
+\begin{tabular}{|>{\raggedright\arraybackslash}p{0.33\textwidth}|>{\raggedright\arraybackslash}p{0.57\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Síntoma} & \textbf{Causa y solución} \\
+\hline
+``Permiso de cámara denegado'' & Permitir la cámara en el candado de la barra de direcciones y recargar. \\ \hline
+``No se pudo descargar el modelo de visión'' & Sin internet en la primera ejecución. Conectarse una vez o usar el modelo local (Paso 8). \\ \hline
+``No se pudo conectar con el servicio de IA'' & La API no está en marcha. Ejecutar \texttt{uvicorn} en el puerto 8000 y, si usa otro puerto o equipo, ajustar \texttt{API\_INTERNAL\_URL} en \texttt{web/.env.local}. \\ \hline
+\texttt{motor\_asm: false} en \texttt{/salud} & No se compiló el motor o no hay pesos. Ejecutar \texttt{make -C motor} y luego \texttt{python -m entrenamiento.entrenar}. \\ \hline
+\texttt{nasm: command not found} & Instalar con \texttt{sudo apt install nasm}. \\ \hline
+\texttt{503 Modelo no entrenado} & Falta ejecutar el entrenamiento. \\ \hline
+``Perdí tu rostro durante la prueba'' & Más luz de frente, rostro centrado, cámara a la altura de los ojos. \\ \hline
+La cámara no abre fuera de \texttt{localhost} & Los navegadores solo permiten la cámara en HTTPS o \texttt{localhost}. \\ \hline
+Error de CORS en la consola & Agregar el origen de la web a \texttt{CORS\_ORIGINS} del servicio. \\ \hline
+\end{tabular}
+\end{table}
+
+\subsection{Paso 10: Uso en el Celular y Para Compartir la Aplicación.}
+
+La cámara de un navegador solo funciona en \texttt{localhost} o en HTTPS, por lo que un celular no puede abrir
+\texttt{http://192.168.x.x:3000} directamente. La solución más simple es un túnel HTTPS temporal; como la web
+reenvía \texttt{/api/*} al servicio, basta publicar un único puerto (Código~\ref{lst:tunel}).
+
+\begin{bloque}
+\begin{lstlisting}[language={}, style=bashstyle, caption={Publicar la web con un túnel HTTPS temporal (Cloudflare)}, label=lst:tunel]
+# una sola vez, dentro de Ubuntu/WSL:
+curl -L --output cloudflared.deb https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb
+sudo dpkg -i cloudflared.deb
+
+# cada vez (con el servicio y la web ya encendidos; usar la web en modo produccion):
+cd ~/NeuroFitAI/web && npm run build && npm start         # terminal 2
+cloudflared tunnel --url http://localhost:3000           # terminal 3: muestra https://....trycloudflare.com
+\end{lstlisting}
+\end{bloque}
+
+La dirección \texttt{https://...trycloudflare.com} se abre desde cualquier celular. Cambia en cada ejecución y
+deja de funcionar al cerrar la terminal. Como cualquiera con el enlace puede usar la aplicación, se recomienda
+definir \texttt{ADMIN\_PIN} antes de levantar el servicio (para proteger el historial) y compartir el enlace
+solo con los participantes. GitHub sirve para guardar y versionar el \textit{código}; no ejecuta esta aplicación,
+porque necesita un servidor Python y el motor Linux. Para un alojamiento permanente haría falta un servidor con
+Docker y disco persistente, ya que el historial se guarda en un archivo SQLite.
+
+\clearpage
+% ============================================================
+\section{METODOLOGÍA.}
+% ============================================================
+
+\subsection{Enfoque Metodológico de Construcción.}
+
+El proyecto se construyó con un enfoque \textbf{incremental y verificado por capas}: se diseñó
+primero la definición de las diez características (la interfaz entre todas las capas), luego se
+implementó y probó cada módulo de forma aislada con señales sintéticas, y al final se integraron.
+El motor en ensamblador se verificó contra una implementación de referencia independiente
+(NumPy) antes de conectarlo al servicio. La fuente única de verdad de las características
+(\texttt{caracteristicas.py}) evita que la web, el servicio y el entrenamiento se desincronicen.
+
+\subsection{Tecnologías y Entorno de Desarrollo.}
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.35}
+\caption{Tecnologías y versiones utilizadas}
+\label{tab:tecnologias}
+\small
+\begin{tabular}{|l|l|p{0.40\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Componente} & \textbf{Versión} & \textbf{Uso} \\
+\hline
+NASM & 2.16.01 & Ensamblado del motor (\texttt{-f elf64 -g}). \\ \hline
+GNU ld & binutils del sistema & Enlazado como biblioteca compartida. \\ \hline
+Python & 3.12 (se pide 3.11 o superior) & Servicio y entrenamiento. \\ \hline
+FastAPI, Pydantic, Uvicorn & 0.110 o superior & API y validación. \\ \hline
+scikit-learn, NumPy, pandas, joblib & 1.4 o superior & Entrenamiento y referencia numérica. \\ \hline
+Node.js & 20 o superior (se probó con 22) & Entorno de la interfaz. \\ \hline
+Next.js / React & 15.5 / 19 & Interfaz web. \\ \hline
+MediaPipe Tasks Vision & 0.10.x & Detección de la malla facial. \\ \hline
+Recharts, lucide-react & 2.15 / 0.460 & Gráfica del historial e iconos. \\ \hline
+SQLite & incluido en Python & Historial. \\ \hline
+Docker Compose & opcional & Despliegue en un comando. \\ \hline
+\end{tabular}
+\end{table}
+
+\subsection{Fases de Construcción y Validación.}
+
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.4}
+\caption{Fases de construcción y criterio de validación de cada una}
+\label{tab:fases}
+\small
+\begin{tabular}{|c|>{\raggedright\arraybackslash}p{0.22\textwidth}|>{\raggedright\arraybackslash}p{0.30\textwidth}|>{\raggedright\arraybackslash}p{0.28\textwidth}|}
+\hline
+\rowcolor[gray]{0.9}\textbf{N.º} & \textbf{Fase} & \textbf{Producto} & \textbf{Validación} \\
+\hline
+1 & Definición de métricas & Las 10 características con rango y unidad. & Revisión bibliográfica. \\ \hline
+2 & Análisis ocular & \texttt{ocular.mjs} & Señal sintética con 10 parpadeos: tasa $\approx20$/min. \\ \hline
+3 & Análisis táctil & \texttt{tactil.mjs} & Círculo perfecto frente a círculo con temblor. \\ \hline
+4 & Datos y modelo & Generador, entrenamiento y métricas. & Validación cruzada y prueba separada. \\ \hline
+5 & Servicio & API, validación, token e historial con PIN. & 8 pruebas automatizadas. \\ \hline
+6 & Motor en ensamblador & \texttt{neurofit.asm} y \texttt{motor\_asm.py}. & 2 pruebas contra NumPy en miles de casos. \\ \hline
+7 & Interfaz & Cinco pantallas y pruebas guiadas. & Compilación de producción y pruebas en navegador. \\ \hline
+8 & Documentación y despliegue & Este documento, README, Docker. & Compilación del PDF. \\ \hline
+\end{tabular}
+\end{table}

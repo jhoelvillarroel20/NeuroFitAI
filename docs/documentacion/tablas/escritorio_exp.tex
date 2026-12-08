@@ -1,0 +1,17 @@
+% ---- generado por docs/generar_tablas.py: no editar a mano ----
+\begin{table}[H]
+\centering
+\setlength{\arrayrulewidth}{0.8pt}
+\renewcommand{\arraystretch}{1.25}
+\caption{Prueba de escritorio, paso 3: cálculo de $e^{l_k-\max l}$ con la FPU x87 (macro \texttt{EXP\_X87})}
+\label{tab:escritorio_exp}
+{\small
+\begin{tabular}{|c|c|c|c|c|c|c|c|}
+\hline
+\rowcolor[gray]{0.9}\textbf{Clase} & \textbf{$x=l_k-\max$} & \textbf{$y=x\log_2 e$} & \textbf{$n$} & \textbf{$y-n$} & \textbf{\texttt{F2XM1}} & \textbf{$2^{y-n}$} & \textbf{$e^{x}$ (FSCALE)} \\
+\hline
+$k=0$ & $-$12.088513 & $-$17.440037 & -17 & $-$0.440037 & $-$0.26288453 & 0.73711547 & $5.6237\times10^{-6}$ \\ \hline
+$k=1$ & $-$3.556205 & $-$5.130520 & -5 & $-$0.130520 & $-$0.08649765 & 0.91350235 & $2.8547\times10^{-2}$ \\ \hline
+$k=2$ & 0.000000 & 0.000000 & 0 & 0.000000 & 0.00000000 & 1.00000000 & $1.0000\times10^{0}$ \\ \hline
+\end{tabular}}
+\end{table}

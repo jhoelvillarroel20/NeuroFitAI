@@ -1,0 +1,25 @@
+# dependencias y compilados
+node_modules/
+.next/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+servicio/motor/*.o
+servicio/motor/*.so
+# secretos y datos de participantes (NUNCA subir a un repositorio)
+.env
+.env.local
+servicio/datos/*.db
+servicio/datos/*.csv
+# modelo generado (se recrea con: python -m entrenamiento.entrenar)
+servicio/modelo/*.joblib
+servicio/modelo/*.json
+web/public/mediapipe/
+web/public/modelos/
+# LaTeX
+docs/documentacion/*.aux
+docs/documentacion/*.log
+docs/documentacion/*.toc
+docs/documentacion/*.lo?
+docs/documentacion/*.out

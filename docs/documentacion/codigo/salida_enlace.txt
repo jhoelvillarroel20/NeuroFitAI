@@ -1,0 +1,9 @@
+$ nm -D libneurofit.so | grep nf_
+0000000000001000 T nf_clasificar
+
+$ size neurofit.o
+   text	   data	    bss	    dec	    hex	filename
+    280	      0	      0	    280	    118	neurofit.o
+
+$ ls -l libneurofit.so
+14256 libneurofit.so
